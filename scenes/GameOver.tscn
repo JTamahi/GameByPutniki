@@ -1,0 +1,10 @@
+[gd_scene format=3 uid="uid://cpch0hka75qsi"]
+
+[ext_resource type="Script" uid="uid://bi2v0rgggjnnp" path="res://scripts/game_over.gd" id="1_6bcno"]
+
+[node name="Control" type="Control" unique_id=1314932036]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 40.0
+offset_bottom = 40.0
+script = ExtResource("1_6bcno")

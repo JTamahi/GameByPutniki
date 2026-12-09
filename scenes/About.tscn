@@ -1,0 +1,10 @@
+[gd_scene format=3 uid="uid://cqqqn2ahheud0"]
+
+[ext_resource type="Script" uid="uid://b53sq8o3t71ix" path="res://scripts/about.gd" id="1_k6hwd"]
+
+[node name="Control" type="Control" unique_id=795832367]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 40.0
+offset_bottom = 40.0
+script = ExtResource("1_k6hwd")

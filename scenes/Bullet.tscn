@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://bp60olfaan2fg"]
+
+[ext_resource type="Script" uid="uid://c5gneu1bl366p" path="res://scripts/bullet.gd" id="1_hf8mt"]
+
+[node name="Area2D" type="Area2D" unique_id=781034823]
+script = ExtResource("1_hf8mt")

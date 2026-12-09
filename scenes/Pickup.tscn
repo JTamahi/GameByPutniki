@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://s6arb3vrg424"]
+
+[ext_resource type="Script" uid="uid://c0ndulbsnbutf" path="res://scripts/pickup.gd" id="1_s6scd"]
+
+[node name="Area2D" type="Area2D" unique_id=596497708]
+script = ExtResource("1_s6scd")

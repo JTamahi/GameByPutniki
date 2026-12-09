@@ -1,0 +1,10 @@
+[gd_scene format=3 uid="uid://b3o8g2xwujp2x"]
+
+[ext_resource type="Script" uid="uid://bmjy66viw75k6" path="res://scripts/hangar.gd" id="1_ka15d"]
+
+[node name="Control" type="Control" unique_id=1084665564]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 40.0
+offset_bottom = 40.0
+script = ExtResource("1_ka15d")
