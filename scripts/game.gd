@@ -48,7 +48,7 @@ func _ready():
 
 func _build_world():
 	var sf = Node2D.new()
-	sf.set_script(preload("res://scripts/starfield.gd"))
+	sf.set_script(preload("res://scripts/map.gd"))
 	add_child(sf)
 	enemies_root = Node2D.new(); add_child(enemies_root)
 	pickups_root = Node2D.new(); add_child(pickups_root)
@@ -191,8 +191,8 @@ func _pick_upgrades(n: int) -> Array:
 		{"id":"dmg", "name":"Урон +25%", "desc":"+25% к урону снарядов"},
 		{"id":"rate", "name":"Скорострельность", "desc":"-12% задержка выстрела"},
 		{"id":"multi", "name":"Двойной выстрел", "desc":"+1 снаряд"},
-		{"id":"speed", "name":"Двигатели", "desc":"+12% скорость корабля"},
-		{"id":"hp", "name":"Броня", "desc":"+25 макс. HP и лечение"},
+		{"id":"speed", "name":"Ускорение", "desc":"+12% скорость героя"},
+		{"id":"hp", "name":"Устойчивость", "desc":"+25 макс. HP и лечение"},
 		{"id":"magnet", "name":"Магнит", "desc":"+40 радиус сбора"},
 		{"id":"pierce", "name":"Пробитие", "desc":"Снаряды пробивают +1 врага"},
 		{"id":"crit", "name":"Крит. шанс", "desc":"+10% шанс x2 урона"},
@@ -224,7 +224,7 @@ func _wave_complete():
 	if wave >= 10 and not victory_shown:
 		victory_shown = true
 		score += 500
-		if hud: hud.banner("СЕКТОР ОЧИЩЕН! +500")
+		if hud: hud.banner("ПРЕДЕЛ ДОСТИГНУТ! +500")
 		Sfx.play("win", 0.9)
 	else:
 		if hud: hud.banner("Волна %d пройдена" % wave)

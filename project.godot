@@ -10,7 +10,7 @@ config_version=5
 
 [application]
 
-config/name="AstroCore"
+config/name="Предел"
 run/main_scene="uid://2vg3ejv2svdw"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"

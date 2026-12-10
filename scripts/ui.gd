@@ -1,14 +1,14 @@
 extends Node
 
-const BG = Color("0a0e27")
-const CYAN = Color("00e5ff")
-const MAGENTA = Color("ff2e97")
-const GREEN = Color("7cff4f")
-const AMBER = Color("ffb300")
-const RED = Color("ff3b3b")
-const VIOLET = Color("7b5cff")
-const TEXT = Color("e8ecff")
-const DIM = Color("8a93c8")
+const BG = Color("f7f6f0")
+const CYAN = Color("1a3a9a")
+const MAGENTA = Color("c2185b")
+const GREEN = Color("2e9e2e")
+const AMBER = Color("d98a00")
+const RED = Color("d32f2f")
+const VIOLET = Color("5a3fd6")
+const TEXT = Color("1a2438")
+const DIM = Color("5a6480")
 
 var theme: Theme
 
@@ -33,19 +33,19 @@ func _build_theme() -> Theme:
 	var t = Theme.new()
 	t.default_font = ThemeDB.fallback_font
 	t.default_font_size = 20
-	t.set_stylebox("normal", "Button", _sb(Color(0.06, 0.09, 0.23, 0.9), ca(CYAN, 0.5)))
-	t.set_stylebox("hover", "Button", _sb(Color(0.09, 0.14, 0.34, 0.95), CYAN))
-	t.set_stylebox("pressed", "Button", _sb(Color(0.0, 0.35, 0.45, 0.95), CYAN))
+	t.set_stylebox("normal", "Button", _sb(Color(1, 1, 1, 0.9), ca(CYAN, 0.6)))
+	t.set_stylebox("hover", "Button", _sb(Color(0.9, 0.93, 1, 1), CYAN))
+	t.set_stylebox("pressed", "Button", _sb(Color(0.8, 0.86, 1, 1), CYAN))
 	t.set_stylebox("focus", "Button", _sb(Color(0, 0, 0, 0), CYAN))
-	t.set_stylebox("disabled", "Button", _sb(Color(0.05, 0.06, 0.12, 0.6), ca(DIM, 0.3)))
+	t.set_stylebox("disabled", "Button", _sb(Color(0.9, 0.9, 0.9, 0.7), ca(DIM, 0.3)))
 	t.set_color("font_color", "Button", TEXT)
-	t.set_color("font_hover_color", "Button", Color.WHITE)
-	t.set_color("font_pressed_color", "Button", Color.WHITE)
+	t.set_color("font_hover_color", "Button", CYAN)
+	t.set_color("font_pressed_color", "Button", CYAN)
 	t.set_color("font_disabled_color", "Button", DIM)
 	t.set_color("font_color", "Label", TEXT)
-	t.set_stylebox("background", "ProgressBar", _sb(Color(0.05, 0.07, 0.16, 1), Color(0, 0, 0, 0), 0, 6))
+	t.set_stylebox("background", "ProgressBar", _sb(Color(0.85, 0.87, 0.9, 1), Color(0, 0, 0, 0), 0, 6))
 	t.set_stylebox("fill", "ProgressBar", _sb(CYAN, CYAN, 0, 6))
-	t.set_stylebox("panel", "PanelContainer", _sb(Color(0.05, 0.07, 0.18, 0.92), ca(CYAN, 0.35)))
+	t.set_stylebox("panel", "PanelContainer", _sb(Color(1, 1, 1, 0.95), ca(CYAN, 0.4)))
 	t.set_color("font_color", "OptionButton", TEXT)
 	return t
 
@@ -73,11 +73,13 @@ func button(text: String, cb: Callable) -> Button:
 	return b
 
 func add_bg(parent: Node):
+	if parent is Control:
+		parent.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var bg = ColorRect.new()
 	bg.color = BG
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	parent.add_child(bg)
 	var stars = Control.new()
-	stars.set_script(load("res://scripts/menu_stars.gd"))
+	stars.set_script(load("res://scripts/menu_bg.gd"))
 	stars.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	parent.add_child(stars)

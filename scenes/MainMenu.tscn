@@ -5,6 +5,6 @@
 [node name="Control" type="Control" unique_id=135847553]
 layout_mode = 3
 anchors_preset = 0
-offset_right = 40.0
-offset_bottom = 40.0
+offset_right = 117.0
+offset_bottom = 106.0
 script = ExtResource("1_yqorp")

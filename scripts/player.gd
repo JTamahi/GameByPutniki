@@ -111,10 +111,5 @@ func heal(n: float):
 	hp_changed.emit(hp, max_hp)
 
 func _draw():
-	var glow = PackedVector2Array([Vector2(26, 0), Vector2(-18, 16), Vector2(-10, 0), Vector2(-18, -16)])
-	draw_colored_polygon(glow, UI.ca(UI.CYAN, 0.18))
-	var body = PackedVector2Array([Vector2(20, 0), Vector2(-14, 12), Vector2(-8, 0), Vector2(-14, -12)])
-	draw_colored_polygon(body, UI.CYAN)
-	draw_circle(Vector2(2, 0), 4, Color.WHITE)
-	if invuln > 0 and int(invuln * 20) % 2 == 0:
-		draw_arc(Vector2.ZERO, 22, 0, TAU, 24, UI.ca(UI.RED, 0.8), 2)
+	var f = ThemeDB.fallback_font
+	draw_string(f, Vector2(-14, 12), "π", HORIZONTAL_ALIGNMENT_CENTER, 28, 40, UI.CYAN)

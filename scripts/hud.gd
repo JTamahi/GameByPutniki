@@ -31,7 +31,7 @@ func _build():
 	root.add_child(top)
 	wave_lbl = UI.label("ВОЛНА 1", 22, UI.CYAN); top.add_child(wave_lbl)
 	score_lbl = UI.label("СЧЁТ 0", 22); top.add_child(score_lbl)
-	cred_lbl = UI.label("КРЕДИТЫ 0", 22, UI.AMBER); top.add_child(cred_lbl)
+	cred_lbl = UI.label("СИМВОЛЫ 0", 22, UI.AMBER); top.add_child(cred_lbl)
 	time_lbl = UI.label("00:00", 22, UI.DIM); top.add_child(time_lbl)
 
 	var pb = Button.new()
@@ -99,7 +99,7 @@ func update_hud():
 	if not game: return
 	wave_lbl.text = "ВОЛНА %d" % game.wave
 	score_lbl.text = "СЧЁТ %d" % game.score
-	cred_lbl.text = "КРЕДИТЫ %d" % game.run_credits
+	cred_lbl.text = "СИМВОЛЫ %d" % game.run_credits
 	var m = int(game.time) / 60; var s = int(game.time) % 60
 	time_lbl.text = "%02d:%02d" % [m, s]
 	level_lbl.text = "УРОВЕНЬ %d" % game.level

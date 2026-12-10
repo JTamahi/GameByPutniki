@@ -12,13 +12,13 @@ func _ready():
 	v.add_theme_constant_override("separation", 14)
 	cc.add_child(v)
 	var won = int(r.get("wave", 0)) >= 10
-	v.add_child(UI.title("СЕКТОР ОЧИЩЕН" if won else "КОРАБЛЬ УНИЧТОЖЕН", 44, UI.GREEN if won else UI.RED))
+	v.add_child(UI.title("ПРЕДЕЛ ДОСТИГНУТ" if won else "ГЕРОЙ СТЁРТ", 44, UI.GREEN if won else UI.RED))
 	v.add_child(UI.label("Счёт: %d" % int(r.get("score", 0)), 26))
 	v.add_child(UI.label("Волна: %d" % int(r.get("wave", 0)), 22))
-	v.add_child(UI.label("Кредиты заработаны: %d" % int(r.get("earned", 0)), 22, UI.AMBER))
+	v.add_child(UI.label("Символов заработано: %d" % int(r.get("earned", 0)), 22, UI.AMBER))
 	if r.get("new_high", false):
 		v.add_child(UI.label("НОВЫЙ РЕКОРД!", 24, UI.MAGENTA))
 	v.add_child(UI.label("Рекорд: %d" % Game.high_score, 18, UI.DIM))
 	v.add_child(UI.button("ЕЩЁ РАЗ", func(): get_tree().change_scene_to_file("res://scenes/Game.tscn")))
-	v.add_child(UI.button("АНГАР", func(): get_tree().change_scene_to_file("res://scenes/Hangar.tscn")))
+	v.add_child(UI.button("МАСТЕРСКАЯ ФОРМУЛ", func(): get_tree().change_scene_to_file("res://scenes/Hangar.tscn")))
 	v.add_child(UI.button("В МЕНЮ", func(): get_tree().change_scene_to_file("res://scenes/MainMenu.tscn")))

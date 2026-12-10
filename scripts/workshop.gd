@@ -5,10 +5,10 @@ var list: VBoxContainer
 const ITEMS = [
 	{"key":"damage", "name":"Урон", "desc":"+3 урона за уровень"},
 	{"key":"firerate", "name":"Скорострельность", "desc":"-0.05с задержка за уровень"},
-	{"key":"hp", "name":"Корпус", "desc":"+20 HP за уровень"},
-	{"key":"speed", "name":"Двигатели", "desc":"+18 скорость за уровень"},
+	{"key":"hp", "name":"Устойчивость", "desc":"+20 HP за уровень"},
+	{"key":"speed", "name":"Ускорение", "desc":"+18 скорость за уровень"},
 	{"key":"magnet", "name":"Магнит", "desc":"+30 радиус сбора за уровень"},
-	{"key":"luck", "name":"Удача", "desc":"+15% кредитов за уровень"},
+	{"key":"luck", "name":"Вероятность", "desc":"+15% кредитов за уровень"},
 ]
 
 func _ready():
@@ -20,8 +20,8 @@ func _ready():
 	var v = VBoxContainer.new()
 	v.add_theme_constant_override("separation", 12)
 	cc.add_child(v)
-	v.add_child(UI.title("АНГАР", 48))
-	cred_lbl = UI.label("Кредиты: %d" % Game.credits, 22, UI.AMBER)
+	v.add_child(UI.title("МАСТЕРСКАЯ СИМВОЛОВ", 48))
+	cred_lbl = UI.label("Символы: %d" % Game.credits, 22, UI.AMBER)
 	v.add_child(cred_lbl)
 	list = VBoxContainer.new()
 	list.add_theme_constant_override("separation", 8)
@@ -31,7 +31,7 @@ func _ready():
 
 func _refresh():
 	for c in list.get_children(): c.queue_free()
-	cred_lbl.text = "Кредиты: %d" % Game.credits
+	cred_lbl.text = "Символы: %d" % Game.credits
 	for it in ITEMS:
 		var lvl = int(Game.perm[it.key])
 		var row = HBoxContainer.new()

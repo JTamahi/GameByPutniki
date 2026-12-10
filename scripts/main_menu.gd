@@ -3,12 +3,13 @@ extends Control
 var settings_panel: Control
 
 func _ready():
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	theme = UI.theme
 	UI.add_bg(self)
 	_splash()
 
 func _splash():
-	var logo = UI.label("STUDIO TAAMASHI", 34, UI.CYAN)
+	var logo = UI.label("byPutniki", 34, UI.CYAN)
 	logo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(logo)
 	logo.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
@@ -27,15 +28,15 @@ func _build_menu():
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_theme_constant_override("separation", 14)
 	center.add_child(v)
-	v.add_child(UI.title("ASTROCORE", 64))
-	var sub = UI.label("NEBULA DRIFT", 22, UI.MAGENTA)
+	v.add_child(UI.title("Предел", 64))
+	var sub = UI.label("Континуум", 22, UI.MAGENTA)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(sub)
-	var stats = UI.label("Рекорд: %d   Лучшая волна: %d   Кредиты: %d" % [Game.high_score, Game.best_wave, Game.credits], 18, UI.DIM)
+	var stats = UI.label("Рекорд: %d   Лучшая волна: %d   Символы: %d" % [Game.high_score, Game.best_wave, Game.credits], 18, UI.DIM)
 	stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(stats)
 	v.add_child(UI.button("ИГРАТЬ", func(): get_tree().change_scene_to_file("res://scenes/Game.tscn")))
-	v.add_child(UI.button("АНГАР (улучшения)", func(): get_tree().change_scene_to_file("res://scenes/Hangar.tscn")))
+	v.add_child(UI.button("МАСТЕРСКАЯ ФОРМУЛ", func(): get_tree().change_scene_to_file("res://scenes/Workshop.tscn")))
 	v.add_child(UI.button("НАСТРОЙКИ", func(): _show_settings()))
 	v.add_child(UI.button("ОБ ИГРЕ", func(): get_tree().change_scene_to_file("res://scenes/About.tscn")))
 	v.add_child(UI.button("ВЫХОД", func(): get_tree().quit()))
@@ -48,9 +49,13 @@ func _show_settings():
 	settings_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(settings_panel)
 	var bg = ColorRect.new()
-	bg.color = Color(0.02, 0.03, 0.1, 0.92)
+	bg.color = UI.BG
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	settings_panel.add_child(bg)
+	var art = Control.new()
+	art.set_script(load("res://scripts/menu_bg.gd"))
+	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	settings_panel.add_child(art)
 	var cc = CenterContainer.new()
 	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	settings_panel.add_child(cc)

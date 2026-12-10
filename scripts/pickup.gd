@@ -9,11 +9,11 @@ func _ready():
 	collision_layer = 8
 	collision_mask = 1
 	monitoring = true
-	monitorable = false
+	set_deferred("monitorable", false)
 	var cs = CollisionShape2D.new()
 	var sh = CircleShape2D.new(); sh.radius = 12
 	cs.shape = sh
-	add_child(cs)
+	add_child.call_deferred(cs)
 	body_entered.connect(_on_body_entered)
 	var rng = RandomNumberGenerator.new(); rng.randomize()
 	vel = Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * 60

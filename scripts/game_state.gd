@@ -3,7 +3,7 @@ extends Node
 const ARENA = Rect2(0, 0, 2400, 1600)
 const VERSION = "1.0.0"
 const AUTHORS = ["Азизов Абдульазиз", "Обыденный Альфред"]
-const SAVE_PATH = "user://astrocore_save.json"
+const SAVE_PATH = "user://predel_save.json"
 
 var credits := 0
 var high_score := 0
