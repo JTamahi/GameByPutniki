@@ -17,6 +17,9 @@ var pause_panel: Control
 var cards_root: HBoxContainer
 var pause_menu: Control
 var stats_box: VBoxContainer
+var lvl_hint: Label
+var UPG_COL := {"dmg": UI.RED, "rate": UI.AMBER, "multi": UI.VIOLET, "speed": UI.GREEN, "hp": UI.GREEN, "magnet": UI.CYAN, "pierce": UI.MAGENTA, "crit": UI.AMBER}
+var UPG_GLYPH := {"dmg": "Δ", "rate": "λ", "multi": "Σ", "speed": "ω", "hp": "+", "magnet": "μ", "pierce": "θ", "crit": "π"}
 var settings_menu: VBoxContainer
 
 func _ready():
@@ -92,6 +95,7 @@ func _build():
 	level_panel.add_child(lv)
 	lv.add_child(UI.title("УРОВЕНЬ ПОВЫШЕН", 40))
 	var hint = UI.label("Выберите улучшение", 20, UI.DIM); hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; lv.add_child(hint)
+	lvl_hint = hint
 	cards_root = HBoxContainer.new()
 	cards_root.alignment = BoxContainer.ALIGNMENT_CENTER
 	cards_root.add_theme_constant_override("separation", 16)
@@ -180,15 +184,72 @@ func banner(text: String):
 
 func show_level_up(choices: Array, level: int):
 	for c in cards_root.get_children(): c.queue_free()
+	lvl_hint.text = "Ранг %d · выберите улучшение" % level
+	var i = 0
 	for ch in choices:
-		var card = Button.new()
-		card.custom_minimum_size = Vector2(220, 150)
-		card.text = ch.name + "\n\n" + ch.desc
-		card.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		var id = ch.id
-		card.pressed.connect(func(): game.apply_upgrade(id))
+		var card = _upgrade_card(ch)
 		cards_root.add_child(card)
+		card.modulate.a = 0.0
+		card.pivot_offset = card.custom_minimum_size * 0.5
+		card.scale = Vector2(0.92, 0.92)
+		var tw = create_tween().set_parallel(true)
+		tw.tween_property(card, "modulate:a", 1.0, 0.25).set_delay(0.08 * i)
+		tw.tween_property(card, "scale", Vector2.ONE, 0.25).set_delay(0.08 * i)
+		i += 1
 	level_panel.visible = true
+
+func _upgrade_card(ch: Dictionary) -> Button:
+	var id = ch.id
+	var accent: Color = UPG_COL.get(id, UI.CYAN)
+	var b = Button.new()
+	b.custom_minimum_size = Vector2(230, 280)
+	b.add_theme_stylebox_override("normal", UI._sb(Color(1, 1, 1, 0.97), UI.ca(accent, 0.6), 2, 16))
+	b.add_theme_stylebox_override("hover", UI._sb(Color(0.95, 0.97, 1, 1), accent, 3, 16))
+	b.add_theme_stylebox_override("pressed", UI._sb(Color(0.88, 0.92, 1, 1), accent, 3, 16))
+	b.add_theme_stylebox_override("focus", UI._sb(Color(0, 0, 0, 0), accent, 0, 16))
+	b.pressed.connect(func():
+		Sfx.play("click")
+		game.apply_upgrade(id))
+	var v = VBoxContainer.new()
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_theme_constant_override("separation", 8)
+	b.add_child(v)
+	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	v.offset_left = 14; v.offset_top = 12; v.offset_right = -14; v.offset_bottom = -12
+	var items = [
+		UI.label(UPG_GLYPH.get(id, "?"), 64, accent),
+		UI.label(ch.name, 22, UI.TEXT),
+		UI.label(ch.desc, 15, UI.DIM),
+	]
+	for l in items:
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.add_child(l)
+	var sp = Control.new()
+	sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(sp)
+	var prev = UI.label(_preview(id), 19, accent)
+	prev.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(prev)
+	var n = int(game.picked.get(id, 0))
+	var own = UI.label("уже взято: ×%d" % n if n > 0 else " ", 14, UI.DIM)
+	own.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(own)
+	return b
+
+func _preview(id: String) -> String:
+	var s = game.stats
+	match id:
+		"dmg": return "%.1f → %.1f" % [float(s.damage), float(s.damage) * 1.25]
+		"rate": return "%.1f → %.1f в сек." % [1.0 / float(s.fire_interval), 1.0 / maxf(0.1, float(s.fire_interval) * 0.88)]
+		"multi": return "%d → %d снаряда" % [int(s.multishot), int(s.multishot) + 1]
+		"speed": return "%d → %d" % [int(s.speed), int(float(s.speed) * 1.12)]
+		"hp": return "%d → %d HP" % [int(s.hp), int(s.hp) + 25]
+		"magnet": return "%d → %d" % [int(s.magnet), int(s.magnet) + 40]
+		"pierce": return "%d → %d врагов" % [int(s.pierce), int(s.pierce) + 1]
+		"crit": return "%d%% → %d%%" % [int(round(float(s.crit) * 100.0)), int(round(minf(0.6, float(s.crit) + 0.1) * 100.0))]
+	return ""
 
 func hide_level_up():
 	level_panel.visible = false
