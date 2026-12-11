@@ -279,7 +279,7 @@ func _head(parent: Control, text: String):
 	parent.add_child(UI.label(text, 15, UI.CYAN))
 	parent.add_child(HSeparator.new())
 
-func _row(parent: Control, k: String, v: String, vc := UI.TEXT):
+func _row(parent: Control, k: String, v: String, vc: Color = UI.TEXT):
 	var h = HBoxContainer.new()
 	var a = UI.label(k, 17, UI.DIM)
 	a.size_flags_horizontal = Control.SIZE_EXPAND_FILL

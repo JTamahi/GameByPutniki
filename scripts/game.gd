@@ -94,6 +94,8 @@ func _build_world():
 
 func _init_stats():
 	var p = Game.perm
+	if mode == "level":
+		p = {"damage": 0, "firerate": 0, "hp": 0, "speed": 0, "magnet": 0, "luck": 0}
 	stats = {
 		"hp": 100 + p.hp * 20,
 		"speed": 260 + p.speed * 18,

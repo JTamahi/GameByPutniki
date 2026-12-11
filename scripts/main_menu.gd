@@ -85,7 +85,7 @@ func _show_modes():
 	row.add_theme_constant_override("separation", 20)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_child(row)
-	row.add_child(UI.card("СЮЖЕТНЫЙ РЕЖИМ", "Три главы с историей π и боссом в конце каждой. Пройдите их все, чтобы дойти до Предела.", UI.CYAN, func(): _show_story_levels(), Vector2(370, 220)))
+	row.add_child(UI.card("СЮЖЕТНЫЙ РЕЖИМ", "Три главы с историей π и боссом в конце каждой. Пройдите их все, чтобы дойти до Предела.\n\nУлучшения Мастерской символов здесь не действуют.", UI.CYAN, func(): _show_story_levels(), Vector2(370, 240)))
 	row.add_child(UI.card("БЕСКОНЕЧНЫЙ РЕЖИМ", "Волны без конца, босс каждые 10 волн. Враги крепчают, нужно продержаться как можно дольше.\n\nРекорд: %d" % Game.high_score, UI.MAGENTA, func():
 		get_tree().change_scene_to_file("res://scenes/Game.tscn"), Vector2(370, 220)))
 	var back = UI.button("НАЗАД", func(): modes_panel.visible = false)
