@@ -151,6 +151,9 @@ func _draw() -> void:
 		"shatter": _art_shatter(art, lw)
 		"memory": _art_memory(art, lw)
 		"edge": _art_edge(art, lw)
+		"exam": _art_exam(art, lw)
+		"grid": _art_grid(art, lw)
+		"glitch": _art_glitch(art, lw)
 
 func _sym(pos: Vector2, ch: String, fs: int, col: Color) -> void:
 	var w: float = _font.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
@@ -220,3 +223,69 @@ func _art_edge(r: Rect2, lw: float) -> void:
 	var bc := r.position + Vector2(r.size.x * 0.82, r.size.y * 0.5)
 	_poly(bc, u * 0.28, 48, 0.0, Color(INK, 0.06), lw * 1.5)
 	_sym(bc + Vector2(0.0, -u * 0.38), "n → ∞", int(u * 0.12), GOLD)
+
+func _art_exam(r: Rect2, lw: float) -> void:
+	var u: float = minf(r.size.x, r.size.y)
+	var c := r.position + Vector2(r.size.x * 0.3, r.size.y * 0.5)
+	_poly(c, u * 0.26, 4, PI / 4.0, Color("#D9A400"), lw * 1.5)
+	var crack := PackedVector2Array([
+		c + Vector2(-u * 0.18, -u * 0.2),
+		c + Vector2(-u * 0.02, -u * 0.04),
+		c + Vector2(-u * 0.1, u * 0.08),
+		c + Vector2(u * 0.08, u * 0.22),
+	])
+	draw_polyline(crack, INK, lw, true)
+	var spots: Array[Vector2] = [Vector2(0.6, 0.28), Vector2(0.78, 0.5), Vector2(0.62, 0.74), Vector2(0.88, 0.72)]
+	var rots: Array[float] = [0.2, 0.5, 0.1, 0.4]
+	for i in 4:
+		var sc := r.position + Vector2(spots[i].x * r.size.x, spots[i].y * r.size.y)
+		_poly(sc, u * 0.09, 4, PI / 4.0 + rots[i], Color("#D9A400"), lw)
+
+func _art_grid(r: Rect2, lw: float) -> void:
+	var u: float = minf(r.size.x, r.size.y)
+	var col := Color(0.30, 0.52, 0.80, 0.35)
+	for i in 8:
+		var t: float = float(i) / 7.0
+		var top_x: float = r.position.x + t * r.size.x
+		var bot_x: float = lerpf(top_x, r.position.x + r.size.x * 0.72, 0.35)
+		draw_line(Vector2(top_x, r.position.y), Vector2(bot_x, r.end.y), col, lw)
+	for j in 5:
+		var ty: float = float(j) / 4.0
+		var y: float = r.position.y + ty * r.size.y
+		var sag: float = u * 0.05 * (1.0 - absf(ty - 0.5) * 2.0)
+		var pts := PackedVector2Array([
+			Vector2(r.position.x, y),
+			Vector2(r.get_center().x, y + sag),
+			Vector2(r.end.x, y),
+		])
+		draw_polyline(pts, col, lw, true)
+	var cell: float = r.size.x / 8.0
+	for k in 3:
+		var rc := Rect2(Vector2(r.position.x + cell * (2.0 + float(k) * 2.0), r.position.y + r.size.y * (0.3 + 0.15 * float(k))), Vector2(cell, cell))
+		draw_rect(rc, Color(RED, 0.22))
+		draw_rect(rc, Color(RED, 0.7), false, lw)
+	_poly(r.position + Vector2(r.size.x * 0.3, r.size.y * 0.62), u * 0.1, 3, 0.0, Color("#E8590C"), lw)
+	_poly(r.position + Vector2(r.size.x * 0.55, r.size.y * 0.4), u * 0.11, 4, PI / 4.0, Color("#D9A400"), lw)
+	_sym(r.position + Vector2(r.size.x * 0.12, r.size.y * 0.25), "x", int(u * 0.16), Color(INK, 0.55))
+
+func _art_glitch(r: Rect2, lw: float) -> void:
+	var u: float = minf(r.size.x, r.size.y)
+	var fx: float = r.position.x + r.size.x * 0.62
+	var seg: float = r.size.y / 24.0
+	var y: float = r.position.y
+	var i: int = 0
+	while y < r.end.y:
+		if i % 2 == 0:
+			draw_line(Vector2(fx, y), Vector2(fx, minf(y + seg, r.end.y)), Color(INK, 0.7), lw)
+		y += seg
+		i += 1
+	var ic := r.position + Vector2(r.size.x * 0.25, r.size.y * 0.5)
+	var fs: int = int(u * 0.3)
+	_sym(ic + Vector2(-4.0, -3.0), "i", fs, Color(RED, 0.55))
+	_sym(ic + Vector2(4.0, 3.0), "i", fs, Color(0.2, 0.5, 1.0, 0.55))
+	_sym(ic, "i", fs, INK)
+	draw_line(ic + Vector2(-u * 0.12, -u * 0.2), ic + Vector2(-u * 0.02, -u * 0.2), Color(RED, 0.6), lw)
+	draw_line(ic + Vector2(u * 0.04, u * 0.22), ic + Vector2(u * 0.14, u * 0.22), Color(0.2, 0.5, 1.0, 0.6), lw)
+	var hc := r.position + Vector2(r.size.x * 0.82, r.size.y * 0.52)
+	_poly(hc, u * 0.26, 6, 0.0, Color("#D62828"), lw * 1.5)
+	_sym(hc + Vector2(0.0, -u * 0.36), "φ", int(u * 0.14), GOLD)
