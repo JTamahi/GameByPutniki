@@ -12,8 +12,8 @@ config_version=5
 
 config/name="Предел"
 run/main_scene="uid://2vg3ejv2svdw"
-config/features=PackedStringArray("4.7", "GL Compatibility")
-config/icon="res://icon.svg"
+config/features=PackedStringArray("4.8", "GL Compatibility")
+config/icon="uid://bwiv5y6jiuigx"
 
 [autoload]
 
@@ -31,9 +31,11 @@ window/stretch/aspect="expand"
 [physics]
 
 3d/physics_engine="Jolt Physics"
+common/physics_interpolation=true
 
 [rendering]
 
 rendering_device/driver.windows="d3d12"
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true

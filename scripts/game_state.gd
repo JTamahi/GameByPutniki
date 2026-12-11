@@ -1,5 +1,7 @@
 extends Node
 
+var splash_shown := false
+
 const ARENA = Rect2(0, 0, 2400, 1600)
 const VERSION = "1.0.0"
 const AUTHORS = ["Азизов Абдульазиз", "Обыденный Альфред"]

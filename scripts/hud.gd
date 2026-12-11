@@ -12,6 +12,8 @@ var banner_lbl: Label
 var level_panel: Control
 var pause_panel: Control
 var cards_root: HBoxContainer
+var pause_menu: VBoxContainer
+var settings_menu: VBoxContainer
 
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -20,6 +22,7 @@ func _ready():
 
 func _build():
 	var root = Control.new()
+	root.theme = UI.theme
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
@@ -77,20 +80,40 @@ func _build():
 	lv.add_child(cards_root)
 
 	pause_panel = _overlay(); pause_panel.visible = false; root.add_child(pause_panel)
-	var pv = VBoxContainer.new()
-	pv.alignment = BoxContainer.ALIGNMENT_CENTER
-	pv.add_theme_constant_override("separation", 16)
-	pv.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	pause_panel.add_child(pv)
-	pv.add_child(UI.title("ПАУЗА", 44))
-	pv.add_child(UI.button("Продолжить", func(): game.toggle_pause()))
-	pv.add_child(UI.button("В меню", func(): game.quit_to_menu()))
+	var cc = CenterContainer.new()
+	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	pause_panel.add_child(cc)
+	var card = PanelContainer.new()
+	cc.add_child(card)
+	var box = VBoxContainer.new()
+	box.add_theme_constant_override("separation", 14)
+	card.add_child(box)
+
+	pause_menu = VBoxContainer.new()
+	pause_menu.add_theme_constant_override("separation", 14)
+	box.add_child(pause_menu)
+	pause_menu.add_child(UI.title("ПАУЗА", 44))
+	pause_menu.add_child(UI.button("Продолжить", func(): game.toggle_pause()))
+	pause_menu.add_child(UI.button("Настройки", func(): _pause_page(true)))
+	pause_menu.add_child(UI.button("В меню", func(): game.quit_to_menu()))
+
+	settings_menu = VBoxContainer.new()
+	settings_menu.add_theme_constant_override("separation", 14)
+	settings_menu.visible = false
+	box.add_child(settings_menu)
+	settings_menu.add_child(UI.title("НАСТРОЙКИ", 36))
+	UI.build_settings(settings_menu)
+	settings_menu.add_child(UI.button("Назад", func(): _pause_page(false)))
+
+func _pause_page(settings: bool):
+	pause_menu.visible = not settings
+	settings_menu.visible = settings
 
 func _overlay() -> Control:
 	var c = Control.new()
 	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var bg = ColorRect.new()
-	bg.color = Color(0.02, 0.03, 0.1, 0.8)
+	bg.color = Color(0.97, 0.96, 0.94, 0.88)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	c.add_child(bg)
 	return c
@@ -137,4 +160,5 @@ func hide_level_up():
 	level_panel.visible = false
 
 func show_pause(v: bool):
+	_pause_page(false)
 	pause_panel.visible = v

@@ -1,12 +1,17 @@
 extends Control
 
 var settings_panel: Control
+var quit_panel: Control
 
 func _ready():
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	theme = UI.theme
 	UI.add_bg(self)
-	_splash()
+	if Game.splash_shown:
+		_build_menu()
+	else:
+		Game.splash_shown = true
+		_splash()
 
 func _splash():
 	var logo = UI.label("byPutniki", 34, UI.CYAN)
@@ -39,7 +44,7 @@ func _build_menu():
 	v.add_child(UI.button("МАСТЕРСКАЯ ФОРМУЛ", func(): get_tree().change_scene_to_file("res://scenes/Workshop.tscn")))
 	v.add_child(UI.button("НАСТРОЙКИ", func(): _show_settings()))
 	v.add_child(UI.button("ОБ ИГРЕ", func(): get_tree().change_scene_to_file("res://scenes/About.tscn")))
-	v.add_child(UI.button("ВЫХОД", func(): get_tree().quit()))
+	v.add_child(UI.button("ВЫХОД", func(): _confirm_quit()))
 
 func _show_settings():
 	if settings_panel:
@@ -63,31 +68,39 @@ func _show_settings():
 	v.add_theme_constant_override("separation", 16)
 	cc.add_child(v)
 	v.add_child(UI.title("НАСТРОЙКИ", 40))
-	v.add_child(UI.label("Музыка", 18))
-	var ms = HSlider.new()
-	ms.min_value = 0; ms.max_value = 1; ms.step = 0.05
-	ms.value = Game.settings.music_vol
-	ms.custom_minimum_size = Vector2(300, 20)
-	ms.value_changed.connect(func(val): Game.settings.music_vol = val; Sfx.apply_volumes(); Game.save_game())
-	v.add_child(ms)
-	v.add_child(UI.label("Звуки", 18))
-	var ss = HSlider.new()
-	ss.min_value = 0; ss.max_value = 1; ss.step = 0.05
-	ss.value = Game.settings.sfx_vol
-	ss.custom_minimum_size = Vector2(300, 20)
-	ss.value_changed.connect(func(val): Game.settings.sfx_vol = val; Game.save_game())
-	v.add_child(ss)
-	var shake = CheckButton.new()
-	shake.text = "Тряска экрана"
-	shake.button_pressed = Game.settings.shake
-	shake.toggled.connect(func(on): Game.settings.shake = on; Game.save_game())
-	v.add_child(shake)
-	v.add_child(UI.label("Сложность", 18))
-	var diff = OptionButton.new()
-	diff.add_item("Лёгкая", 0)
-	diff.add_item("Нормальная", 1)
-	diff.add_item("Тяжёлая", 2)
-	diff.selected = int(Game.settings.difficulty)
-	diff.item_selected.connect(func(i): Game.settings.difficulty = i; Game.save_game())
-	v.add_child(diff)
+	UI.build_settings(v)
 	v.add_child(UI.button("НАЗАД", func(): settings_panel.visible = false))
+	
+func _confirm_quit():
+	if quit_panel:
+		quit_panel.visible = true
+		return
+	quit_panel = Control.new()
+	quit_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(quit_panel)
+	var dim = ColorRect.new()
+	dim.color = Color(0.97, 0.96, 0.94, 0.85)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	quit_panel.add_child(dim)
+	var cc = CenterContainer.new()
+	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	quit_panel.add_child(cc)
+	var card = PanelContainer.new()
+	cc.add_child(card)
+	var v = VBoxContainer.new()
+	v.add_theme_constant_override("separation", 18)
+	card.add_child(v)
+	v.add_child(UI.title("ВЫЙТИ ИЗ ИГРЫ?", 34))
+	var sub = UI.label("Вы уверены?", 20, UI.DIM)
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(sub)
+	var row = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(row)
+	var yes = UI.button("Да", func(): get_tree().quit())
+	yes.custom_minimum_size = Vector2(200, 54)
+	row.add_child(yes)
+	var no = UI.button("Отмена", func(): quit_panel.visible = false)
+	no.custom_minimum_size = Vector2(200, 54)
+	row.add_child(no)

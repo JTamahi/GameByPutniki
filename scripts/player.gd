@@ -15,6 +15,9 @@ var crit := 0.05
 var magnet := 140.0
 var fire_cd := 0.0
 var invuln := 0.0
+var tilt := 0.0
+var walk_t := 0.0
+var bob_amt := 0.0
 var facing := Vector2.RIGHT
 var trail: CPUParticles2D
 var game
@@ -55,15 +58,20 @@ func _physics_process(delta):
 	var j = get_tree().get_first_node_in_group("joystick")
 	if j: joy = j.output
 	var dir = (kb + joy).limit_length(1.0)
-	velocity = dir * speed
+	velocity = velocity.move_toward(dir * speed, speed * 8.0 * delta)
 	move_and_slide()
 	position = position.clamp(Game.ARENA.position + Vector2(20, 20), Game.ARENA.end - Vector2(20, 20))
+	var target_tilt = clampf(dir.x, -1.0, 1.0) * 0.2
+	tilt = lerp_angle(tilt, target_tilt, 1.0 - exp(-10.0 * delta))
+	rotation = tilt
+	bob_amt = lerpf(bob_amt, dir.length(), 1.0 - exp(-10.0 * delta))
 	if dir.length() > 0.05:
 		facing = dir.normalized()
-		rotation = facing.angle()
+		walk_t += delta * 14.0
 		trail.emitting = true
 	else:
 		trail.emitting = false
+	trail.direction = (-facing).rotated(-rotation)
 	invuln = maxf(0, invuln - delta)
 	fire_cd -= delta
 	if fire_cd <= 0:
@@ -110,6 +118,38 @@ func heal(n: float):
 	hp = minf(max_hp, hp + n)
 	hp_changed.emit(hp, max_hp)
 
+func _bez(a: Vector2, b: Vector2, c: Vector2, n := 18) -> PackedVector2Array:
+	var pts = PackedVector2Array()
+	for i in n:
+		var t = float(i) / (n - 1)
+		pts.append(a.lerp(b, t).lerp(b.lerp(c, t), t))
+	return pts
+
+func _stroke(pts: PackedVector2Array, w0: float, w1: float, col: Color):
+	var left = PackedVector2Array()
+	var right = PackedVector2Array()
+	var n = pts.size()
+	for i in n:
+		var tg = pts[mini(i + 1, n - 1)] - pts[maxi(i - 1, 0)]
+		var nr = Vector2(-tg.y, tg.x).normalized()
+		var w = lerpf(w0, w1, float(i) / (n - 1)) * 0.5
+		left.append(pts[i] + nr * w)
+		right.append(pts[i] - nr * w)
+	right.reverse()
+	draw_colored_polygon(left + right, col)
+	draw_circle(pts[0], w0 * 0.5, col)
+	draw_circle(pts[n - 1], w1 * 0.5, col)
+
+func _pi_parts(col: Color):
+	var bar = PackedVector2Array([Vector2(38, -24), Vector2(-18, -24)]) + _bez(Vector2(-18, -24), Vector2(-36, -24), Vector2(-39, -5), 20)
+	_stroke(bar, 11, 9, col)
+	_stroke(_bez(Vector2(-11, -22), Vector2(-8, 24), Vector2(-24, 34), 24), 11, 16, col)
+	_stroke(_bez(Vector2(17, -22), Vector2(13, 28), Vector2(24, 36), 24), 12, 10, col)
+	_stroke(_bez(Vector2(24, 36), Vector2(33, 38), Vector2(34, 27), 14), 10, 6, col)
+
 func _draw():
-	var f = ThemeDB.fallback_font
-	draw_string(f, Vector2(-14, 12), "π", HORIZONTAL_ALIGNMENT_CENTER, 28, 40, UI.CYAN)
+	var k := 0.5
+	draw_set_transform(Vector2(0, -2), 0.0, Vector2(k, k))
+	var a = 0.4 if (invuln > 0 and int(invuln * 20) % 2 == 0) else 1.0
+	_pi_parts(Color(UI.CYAN.r, UI.CYAN.g, UI.CYAN.b, a))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

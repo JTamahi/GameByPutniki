@@ -5,10 +5,10 @@ const GRID := Color(0.45, 0.65, 0.9, 0.3)
 const SYMBOLS := ["π", "Σ", "Δ", "Γ", "x", "y", "=", "+", "−", "²", "θ", "α", "β", "λ", "μ", "ω"]
 
 var items := []
-var t := 0.0
 
 func _ready():
-	var rng = RandomNumberGenerator.new(); rng.randomize()
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 20260611
 	for i in 45:
 		items.append({
 			"p": Vector2(rng.randf(), rng.randf()),
@@ -19,11 +19,7 @@ func _ready():
 			"t": SYMBOLS[rng.randi() % SYMBOLS.size()],
 		})
 
-func _process(d):
-	t += d
-	for it in items:
-		it.p.y -= it.v * d
-		if it.p.y < -0.1: it.p.y += 1.2
+func _process(_d):
 	queue_redraw()
 
 func _draw():
@@ -37,8 +33,10 @@ func _draw():
 		draw_line(Vector2(0, y), Vector2(size.x, y), GRID, 1.0)
 		y += step
 	var f = ThemeDB.fallback_font
+	var now = Time.get_ticks_msec() / 1000.0
 	for it in items:
-		var pos = Vector2(it.p.x * size.x, it.p.y * size.y)
+		var py = fposmod(it.p.y - it.v * now + 0.1, 1.2) - 0.1
+		var pos = Vector2(it.p.x * size.x, py * size.y)
 		draw_set_transform(pos, it.r, Vector2.ONE)
 		draw_string(f, Vector2.ZERO, it.t, HORIZONTAL_ALIGNMENT_LEFT, -1, it.s, Color(CHALK.r, CHALK.g, CHALK.b, it.a))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

@@ -15,11 +15,11 @@ func _draw():
 
 	var x := a.position.x
 	while x <= a.end.x:
-		draw_line(Vector2(x, a.position.y), Vector2(x, a.end.y), GRID, 1.0)
+		draw_line(Vector2(x, a.position.y), Vector2(x, a.end.y), GRID, -1.0)
 		x += STEP
 	var y := a.position.y
 	while y <= a.end.y:
-		draw_line(Vector2(a.position.x, y), Vector2(a.end.x, y), GRID, 1.0)
+		draw_line(Vector2(a.position.x, y), Vector2(a.end.x, y), GRID, -1.0)
 		y += STEP
 
 	var cx := a.position.x + a.size.x / 2.0

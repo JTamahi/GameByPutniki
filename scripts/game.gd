@@ -39,6 +39,9 @@ func _ready():
 	_build_world()
 	_init_stats()
 	_spawn_player()
+	camera.global_position = player.global_position
+	camera.reset_smoothing()
+	camera.reset_physics_interpolation.call_deferred()
 	hud = hud_scene.instantiate()
 	add_child(hud)
 	hud.game = self
@@ -54,6 +57,7 @@ func _build_world():
 	pickups_root = Node2D.new(); add_child(pickups_root)
 	bullets_root = Node2D.new(); add_child(bullets_root)
 	camera = Camera2D.new()
+	camera.position = Game.ARENA.get_center()
 	camera.position_smoothing_enabled = true
 	camera.position_smoothing_speed = 8
 	camera.limit_left = int(Game.ARENA.position.x)
@@ -85,11 +89,14 @@ func _spawn_player():
 	player.died.connect(_on_player_died)
 	player.hp_changed.connect(_on_hp_changed)
 
+func _physics_process(_delta):
+	if not running or paused: return
+	if player and is_instance_valid(player):
+		camera.global_position = player.global_position
+
 func _process(delta):
 	if not running or paused: return
 	time += delta
-	if player and is_instance_valid(player):
-		camera.global_position = player.global_position
 	if shake_amt > 0:
 		shake_amt = maxf(0, shake_amt - delta * 30)
 		camera.offset = Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * shake_amt

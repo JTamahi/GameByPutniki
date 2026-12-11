@@ -17,6 +17,6 @@ func _ready():
 	for a in Game.AUTHORS:
 		v.add_child(UI.label("• %s" % a, 20))
 	v.add_child(UI.label("Дисциплина: Разработка мобильных приложений", 18, UI.DIM))
-	v.add_child(UI.label("Технологии: Godot 4.7.2, GDScript", 18, UI.DIM))
+	v.add_child(UI.label("Технологии: Godot 4.8, GDScript", 18, UI.DIM))
 	v.add_child(UI.label("Платформа: Android", 18, UI.DIM))
 	v.add_child(UI.button("НАЗАД", func(): get_tree().change_scene_to_file("res://scenes/MainMenu.tscn")))

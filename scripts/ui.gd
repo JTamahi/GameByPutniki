@@ -33,20 +33,11 @@ func _build_theme() -> Theme:
 	var t = Theme.new()
 	t.default_font = ThemeDB.fallback_font
 	t.default_font_size = 20
-	t.set_stylebox("normal", "Button", _sb(Color(1, 1, 1, 0.9), ca(CYAN, 0.6)))
-	t.set_stylebox("hover", "Button", _sb(Color(0.9, 0.93, 1, 1), CYAN))
-	t.set_stylebox("pressed", "Button", _sb(Color(0.8, 0.86, 1, 1), CYAN))
-	t.set_stylebox("focus", "Button", _sb(Color(0, 0, 0, 0), CYAN))
-	t.set_stylebox("disabled", "Button", _sb(Color(0.9, 0.9, 0.9, 0.7), ca(DIM, 0.3)))
-	t.set_color("font_color", "Button", TEXT)
-	t.set_color("font_hover_color", "Button", CYAN)
-	t.set_color("font_pressed_color", "Button", CYAN)
-	t.set_color("font_disabled_color", "Button", DIM)
+	_btn_style(t)
 	t.set_color("font_color", "Label", TEXT)
 	t.set_stylebox("background", "ProgressBar", _sb(Color(0.85, 0.87, 0.9, 1), Color(0, 0, 0, 0), 0, 6))
 	t.set_stylebox("fill", "ProgressBar", _sb(CYAN, CYAN, 0, 6))
 	t.set_stylebox("panel", "PanelContainer", _sb(Color(1, 1, 1, 0.95), ca(CYAN, 0.4)))
-	t.set_color("font_color", "OptionButton", TEXT)
 	return t
 
 func title(text: String, size := 54, color := CYAN) -> Label:
@@ -83,3 +74,80 @@ func add_bg(parent: Node):
 	stars.set_script(load("res://scripts/menu_bg.gd"))
 	stars.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	parent.add_child(stars)
+
+func _btn_style(t: Theme):
+	t.set_stylebox("normal", "Button", _sb(Color(1, 1, 1, 0.9), ca(CYAN, 0.6)))
+	t.set_stylebox("hover", "Button", _sb(Color(0.9, 0.93, 1, 1), CYAN))
+	t.set_stylebox("pressed", "Button", _sb(Color(0.8, 0.86, 1, 1), CYAN))
+	t.set_stylebox("hover_pressed", "Button", _sb(Color(0.8, 0.86, 1, 1), CYAN))
+	t.set_stylebox("focus", "Button", _sb(Color(0, 0, 0, 0), CYAN))
+	t.set_stylebox("disabled", "Button", _sb(Color(0.9, 0.9, 0.9, 0.7), ca(DIM, 0.3)))
+	t.set_color("font_color", "Button", TEXT)
+	t.set_color("font_focus_color", "Button", TEXT)
+	t.set_color("font_hover_color", "Button", CYAN)
+	t.set_color("font_pressed_color", "Button", CYAN)
+	t.set_color("font_hover_pressed_color", "Button", CYAN)
+	t.set_color("font_disabled_color", "Button", DIM)
+
+func _dot(color: Color) -> ImageTexture:
+	var img = Image.create(26, 26, false, Image.FORMAT_RGBA8)
+	for x in 26:
+		for y in 26:
+			if Vector2(x - 12.5, y - 12.5).length() <= 12.0:
+				img.set_pixel(x, y, color)
+	return ImageTexture.create_from_image(img)
+
+func _bar(c: Color) -> StyleBoxFlat:
+	var s = StyleBoxFlat.new()
+	s.bg_color = c
+	s.set_corner_radius_all(4)
+	s.content_margin_top = 4; s.content_margin_bottom = 4
+	return s
+
+func slider(value: float, cb: Callable) -> HSlider:
+	var s = HSlider.new()
+	s.min_value = 0; s.max_value = 1; s.step = 0.05
+	s.value = value
+	s.custom_minimum_size = Vector2(340, 28)
+	s.add_theme_stylebox_override("slider", _bar(Color(0.85, 0.87, 0.9)))
+	s.add_theme_stylebox_override("grabber_area", _bar(CYAN))
+	s.add_theme_stylebox_override("grabber_area_highlight", _bar(VIOLET))
+	s.add_theme_icon_override("grabber", _dot(CYAN))
+	s.add_theme_icon_override("grabber_highlight", _dot(VIOLET))
+	s.value_changed.connect(cb)
+	return s
+
+func build_settings(v: Container):
+	v.add_child(label("Музыка", 18, DIM))
+	v.add_child(slider(Game.settings.music_vol, func(val):
+		Game.settings.music_vol = val
+		Sfx.apply_volumes()
+		Game.save_game()))
+	v.add_child(label("Звуки", 18, DIM))
+	v.add_child(slider(Game.settings.sfx_vol, func(val):
+		Game.settings.sfx_vol = val
+		Game.save_game()))
+	var sh = button("", func(): pass)
+	sh.custom_minimum_size = Vector2(340, 54)
+	sh.clip_text = true
+	sh.text = "Тряска экрана: " + ("ВКЛ" if Game.settings.shake else "ВЫКЛ")
+	sh.pressed.connect(_toggle_shake.bind(sh))
+	v.add_child(sh)
+	var df = button("", func(): pass)
+	df.custom_minimum_size = Vector2(340, 54)
+	df.clip_text = true
+	df.text = "Сложность: " + DIFF_NAMES[int(Game.settings.difficulty)]
+	df.pressed.connect(_cycle_diff.bind(df))
+	v.add_child(df)
+
+const DIFF_NAMES = ["Лёгкая", "Нормальная", "Тяжёлая"]
+
+func _toggle_shake(b: Button):
+	Game.settings.shake = not Game.settings.shake
+	b.text = "Тряска экрана: " + ("ВКЛ" if Game.settings.shake else "ВЫКЛ")
+	Game.save_game()
+
+func _cycle_diff(b: Button):
+	Game.settings.difficulty = (int(Game.settings.difficulty) + 1) % 3
+	b.text = "Сложность: " + DIFF_NAMES[int(Game.settings.difficulty)]
+	Game.save_game()

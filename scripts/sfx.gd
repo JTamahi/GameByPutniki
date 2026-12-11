@@ -2,6 +2,7 @@ extends Node
 
 var streams := {}
 var pool: Array[AudioStreamPlayer] = []
+var last_play := {}
 var music: AudioStreamPlayer
 
 func _ready():
@@ -14,7 +15,9 @@ func _ready():
 	music = AudioStreamPlayer.new()
 	add_child(music)
 	music.stream = streams["music"]
-	music.play()
+	music.finished.connect(func():
+		if Game.settings.music_vol > 0.001:
+			music.play())
 	apply_volumes()
 
 func apply_volumes():
@@ -27,11 +30,15 @@ func apply_volumes():
 func play(n: String, vol := 1.0, pitch := 1.0):
 	if Game.settings.sfx_vol <= 0.001: return
 	if not streams.has(n): return
-	var p = pool[0]
+	var now = Time.get_ticks_msec()
+	if now - last_play.get(n, -1000) < 40: return
+	last_play[n] = now
+	var p: AudioStreamPlayer = null
 	for x in pool:
 		if not x.playing:
 			p = x
 			break
+	if p == null: return
 	p.stream = streams[n]
 	p.volume_db = linear_to_db(maxf(0.0001, Game.settings.sfx_vol * vol))
 	p.pitch_scale = pitch
@@ -105,7 +112,7 @@ func _music() -> AudioStreamWAV:
 		if t < 0.05: edge = t / 0.05
 		elif t > dur - 0.05: edge = (dur - t) / 0.05
 		s[i] = v * 0.22 * edge
-	return _wav(s, rate, true)
+	return _wav(s, rate, false)
 
 func _gen():
 	streams["laser"] = _sweep(900, 240, 0.12, 0.5)

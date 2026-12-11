@@ -2,4 +2,7 @@
 .godot/
 export/
 *.apk
+*.aab
 *.tmp
+/android/
+*.idsig
