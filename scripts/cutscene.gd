@@ -157,6 +157,11 @@ func _draw() -> void:
 		"hives": _art_hives(art, lw)
 		"delta": _art_delta(art, lw)
 		"waves": _art_waves(art, lw)
+		"many_sides": _art_many_sides(art, lw)
+		"circle": _art_circle(art, lw)
+		"constants": _art_constants(art, lw)
+		"formula": _art_formula(art, lw)
+		"whole_page": _art_whole_page(art, lw)
 
 func _sym(pos: Vector2, ch: String, fs: int, col: Color) -> void:
 	var w: float = _font.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
@@ -344,3 +349,55 @@ func _art_waves(r: Rect2, lw: float) -> void:
 	draw_polyline(cos_pts, Color("#3E9C5C"), lw * 1.5, true)
 	_sym(r.position + Vector2(r.size.x * 0.5, mid_y - u * 0.28), "π", int(u * 0.28), INK)
 	_sym(r.get_center() + Vector2(0.0, -r.size.y * 0.3), "e … i … 1 … 0", int(u * 0.14), Color(INK, 0.5))
+
+func _art_many_sides(r: Rect2, lw: float) -> void:
+	var u: float = minf(r.size.x, r.size.y)
+	var c := r.position + Vector2(r.size.x * 0.5, r.size.y * 0.55)
+	for g in 2:
+		_poly(c, u * (0.26 + float(g) * 0.05), 30, 0.35 + float(g) * 0.4, Color(INK, 0.05), lw)
+	_poly(c, u * 0.32, 30, 0.0, Color(INK, 0.12), lw * 1.5)
+	_sym(c + Vector2(0.0, -u * 0.44), "…", int(u * 0.2), Color(INK, 0.55))
+
+func _art_circle(r: Rect2, lw: float) -> void:
+	var u: float = minf(r.size.x, r.size.y)
+	var c := r.position + Vector2(r.size.x * 0.5, r.size.y * 0.5)
+	_poly(c, u * 0.34, 12, 0.0, Color(INK, 0.1), lw)
+	draw_arc(c, u * 0.3, 0.0, TAU, 64, GOLD, lw * 2.0, true)
+	_sym(c, "π", int(u * 0.22), INK)
+
+func _art_constants(r: Rect2, lw: float) -> void:
+	var u: float = minf(r.size.x, r.size.y)
+	var c := r.position + Vector2(r.size.x * 0.5, r.size.y * 0.5)
+	var rad: float = u * 0.28
+	var syms := ["e", "i", "π", "1", "0"]
+	draw_arc(c, rad, 0.0, TAU, 64, Color(GOLD, 0.45), lw, true)
+	for i in 5:
+		var a: float = -PI / 2.0 + TAU * float(i) / 5.0
+		var p: Vector2 = c + Vector2(cos(a), sin(a)) * rad
+		draw_line(c, p, Color(GOLD, 0.25), lw)
+		_sym(p, syms[i], int(u * 0.14), INK)
+	draw_circle(c, u * 0.035, GOLD)
+
+func _art_formula(r: Rect2, lw: float) -> void:
+	var u: float = minf(r.size.x, r.size.y)
+	var c := r.position + Vector2(r.size.x * 0.5, r.size.y * 0.5)
+	draw_arc(c, u * 0.34, 0.0, TAU, 64, Color(GOLD, 0.3), lw * 1.5, true)
+	var fs: int = int(u * 0.14)
+	var sup_fs: int = int(fs * 0.62)
+	var w_e: float = _font.get_string_size("e", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var w_sup: float = _font.get_string_size("(iπ)", HORIZONTAL_ALIGNMENT_LEFT, -1, sup_fs).x
+	var w_rest: float = _font.get_string_size(" + 1 = 0", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var total: float = w_e + w_sup + w_rest
+	var x: float = c.x - total * 0.5
+	var base_y: float = c.y + fs * 0.35
+	draw_string(_font, Vector2(x, base_y), "e", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, GOLD)
+	draw_string(_font, Vector2(x + w_e, base_y - fs * 0.4), "(iπ)", HORIZONTAL_ALIGNMENT_LEFT, -1, sup_fs, GOLD)
+	draw_string(_font, Vector2(x + w_e + w_sup, base_y), " + 1 = 0", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, GOLD)
+
+func _art_whole_page(r: Rect2, lw: float) -> void:
+	var u: float = minf(r.size.x, r.size.y)
+	var mid_y: float = r.position.y + r.size.y * 0.5
+	draw_line(Vector2(r.position.x, mid_y), Vector2(r.end.x, mid_y), GOLD, lw * 2.0, true)
+	var c := Vector2(r.get_center().x, mid_y)
+	draw_arc(c, u * 0.12, 0.0, TAU, 48, GOLD, lw * 1.5, true)
+	draw_circle(c, u * 0.03, GOLD)
