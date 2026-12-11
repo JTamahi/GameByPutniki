@@ -1,6 +1,6 @@
 extends Node2D
 
-const BOSS_WAVE := 2
+const BOSS_WAVE := 5
 const MAX_STAGE := 3
 const LEVEL_BOSSES = ["boss_square", "boss_golden", "boss_limit"]
 const LEVEL_NAMES = ["Контрольная клетка", "Золотое сечение", "Предел"]
@@ -39,6 +39,8 @@ var stats := {}
 var victory_shown := false
 var stage := 1
 var stage_done := false
+var _resume_boss := false
+var _resume_hp := -1.0
 const UPG_NAMES = {"dmg": "Урон +25%", "rate": "Скорострельность", "multi": "Двойной выстрел", "speed": "Ускорение", "hp": "Устойчивость", "magnet": "Магнит", "pierce": "Пробитие", "crit": "Крит. шанс"}
 var picked := {}
 var dmg_dealt := 0.0
@@ -57,7 +59,23 @@ func _ready():
 	_build_world()
 	stage = stage_id if mode == "level" else 1
 	_init_stats()
+	if Game.carry.get("resume_at_boss", false):
+		_resume_boss = true
+		stage = int(Game.carry.get("stage", stage))
+		score = int(Game.carry.get("score", 0))
+		xp = int(Game.carry.get("xp", 0))
+		level = int(Game.carry.get("level", 1))
+		xp_next = int(Game.carry.get("xp_next", 5))
+		run_credits = int(Game.carry.get("run_credits", 0))
+		kills = int(Game.carry.get("kills", 0))
+		time = float(Game.carry.get("time", 0.0))
+		stats = Game.carry.get("stats", stats).duplicate()
+		_resume_hp = float(Game.carry.get("player_hp", -1.0))
+		Game.carry = {}
 	_spawn_player()
+	if _resume_hp > 0.0 and is_instance_valid(player):
+		player.hp = clampf(_resume_hp, 1.0, player.max_hp)
+		player.hp_changed.emit(player.hp, player.max_hp)
 	camera.global_position = player.global_position
 	camera.reset_smoothing()
 	camera.reset_physics_interpolation.call_deferred()
@@ -71,7 +89,10 @@ func _ready():
 	arrow.set_script(preload("res://scripts/boss_arrow.gd"))
 	arrow_layer.add_child(arrow)
 	add_child(arrow_layer)
-	_start_wave(1)
+	if _resume_boss:
+		_start_wave(BOSS_WAVE)
+	else:
+		_start_wave(1)
 	running = true
 
 func _build_world():
@@ -341,6 +362,16 @@ func apply_upgrade(id: String):
 func _wave_complete():
 	if stage_done:
 		return
+	if mode == "level" and wave == BOSS_WAVE - 1:
+		stage_done = true
+		_save_carry_for_boss()
+		get_tree().paused = false
+		Game.pending_cutscene = {
+			"story_key": "before_boss%d" % stage,
+			"next_scene": "res://scenes/Level%d.tscn" % stage
+		}
+		get_tree().change_scene_to_file("res://scenes/Cutscene.tscn")
+		return
 	if mode == "level" and wave >= BOSS_WAVE:
 		stage_done = true
 		Sfx.play("win", 0.9)
@@ -384,6 +415,21 @@ func _advance_story():
 			"next_scene": "res://scenes/GameOver.tscn"
 		}
 		get_tree().change_scene_to_file("res://scenes/Cutscene.tscn")
+
+func _save_carry_for_boss():
+	Game.carry = {
+		"resume_at_boss": true,
+		"stage": stage,
+		"score": score,
+		"xp": xp,
+		"level": level,
+		"xp_next": xp_next,
+		"run_credits": run_credits,
+		"kills": kills,
+		"time": time,
+		"stats": stats.duplicate(),
+		"player_hp": player.hp if is_instance_valid(player) else 0.0,
+	}
 
 func add_bullet(b):
 	bullets_root.add_child(b)
