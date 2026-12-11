@@ -15,6 +15,7 @@ const OUTLINE := {
 	"boss_pentagon": 2.5,
 	"boss_golden": 2.5,
 	"boss_square": 2.5,
+	"boss_limit": 2.5,
 }
 
 var kind := "square"
@@ -44,6 +45,16 @@ var dash_dir := Vector2.RIGHT
 var dashes := 0
 var volley := 0
 var helpers: Array = []
+const PHASE_NAMES := ["Треугольник", "Квадрат", "Пятиугольник", "Шестиугольник", "Семиугольник"]
+var phase := 0
+var trans := 0.0
+var tp_state := 0
+var tp_t := 0.0
+var tp_cd := 7.0
+var tp_target := Vector2.ZERO
+var ghost := false
+var spiral_a := 0.0
+var label: Label
 var dead := false
 var turn_speed := 7.0
 
@@ -81,6 +92,7 @@ func setup(k: String, wave: int, diff: float):
 		"boss_pentagon": hp = 1000; speed = 50; damage = 24; xp = 25; credits = 40; radius = 60; color = Color("7B3FBF"); sides = 5
 		"boss_golden": hp = 1200; speed = 45; damage = 20; xp = 30; credits = 50; radius = 60; color = Color("D62828"); sides = 6
 		"boss_square": hp = 900; speed = 70; damage = 24; xp = 20; credits = 30; radius = 48; color = Color("D9A400"); sides = 4
+		"boss_limit": hp = 900; speed = 100; damage = 30; xp = 50; credits = 100; radius = 70; color = Color("E8590C"); sides = 3
 	hp *= diff; max_hp = hp; damage *= diff
 	bullet_damage = 8.0 * diff
 	col.shape.radius = radius
@@ -104,7 +116,7 @@ func _physics_process(delta):
 		var d = player.global_position - global_position
 		var dist = d.length()
 		var target_ang = d.angle()
-		if kind == "boss_triangle" and (boss_state == 1 or boss_state == 2):
+		if (kind == "boss_triangle" or (kind == "boss_limit" and phase == 0)) and (boss_state == 1 or boss_state == 2):
 			target_ang = dash_dir.angle()
 		if is_boss:
 			body.rotation = lerp_angle(body.rotation, target_ang, 1.0 - exp(-turn_speed * delta))
@@ -117,7 +129,7 @@ func _physics_process(delta):
 				_boss_move(d, dist, delta)
 			elif dist > 1:
 				global_position += d.normalized() * speed * delta
-			if dist < radius + 16:
+			if dist < radius + 16 and not ghost:
 				player.take_damage(damage)
 				contact_cd = 0.6
 				global_position -= d.normalized() * 30.0
@@ -148,6 +160,7 @@ func _ranged_move(d: Vector2, dist: float, delta: float):
 
 func take_damage(amount: float, crit := false):
 	if dead: return
+	if trans > 0.0 or ghost: return
 	hp -= amount
 	hp_changed.emit(hp, max_hp)
 	hit_flash = 0.1
@@ -162,8 +175,20 @@ func take_damage(amount: float, crit := false):
 
 func _draw():
 	if is_boss:
-		if kind == "boss_triangle" and boss_state == 1:
+		var warn = boss_state == 1 and (kind == "boss_triangle" or (kind == "boss_limit" and phase == 0 and trans <= 0.0))
+		if warn:
 			draw_line(Vector2.ZERO, dash_dir * 520.0, Color(0.85, 0.1, 0.1, 0.7), 3.0)
+		if kind == "boss_limit" and tp_state == 1:
+			var tl = to_local(tp_target)
+			var k2 = clampf(tp_t / 1.3, 0.0, 1.0)
+			draw_circle(tl, radius, Color(0.85, 0.1, 0.1, 0.15))
+			draw_arc(tl, radius * (1.6 - 0.6 * k2), 0.0, TAU, 48, Color(0.85, 0.1, 0.1, 0.95), 3.0)
+			draw_arc(tl, radius, 0.0, TAU, 48, Color(0.85, 0.1, 0.1, 0.6), 2.0)
+			if not ghost:
+				var k = clampf(tp_t / 0.8, 0.0, 1.0)
+				for i in 3:
+					var kk = fposmod(k * 1.5 + float(i) / 3.0, 1.0)
+					draw_arc(Vector2.ZERO, radius * (2.4 - 1.4 * kk), 0.0, TAU, 48, Color(0.95, 0.72, 0.02, 0.2 + 0.6 * kk), 3.0)
 		return
 	if hp < max_hp:
 		var y = -radius - 10
@@ -176,6 +201,7 @@ func _boss_move(d: Vector2, dist: float, delta: float):
 		"boss_pentagon": _boss_pentagon(d, dist, delta)
 		"boss_golden": _boss_golden(d, dist, delta)
 		"boss_square": _boss_square(d, dist, delta)
+		"boss_limit": _boss_limit(d, dist, delta)
 
 func _boss_triangle(d: Vector2, dist: float, delta: float):
 	boss_t += delta
@@ -223,13 +249,16 @@ func _boss_golden(d: Vector2, dist: float, delta: float):
 	if dist > 350.0: global_position += d.normalized() * speed * delta
 	elif dist < 200.0: global_position -= d.normalized() * speed * 0.8 * delta
 	shoot_cd -= delta
-	if shoot_cd <= 0:
-		shoot_cd = 2.0 if hp < max_hp * 0.5 else 3.0
-		var base = d.angle() + deg_to_rad(15.0) * float(volley % 3 - 1)
+	if shoot_cd <= 0.0:
+		var f = clampf(hp / max_hp, 0.0, 1.0)
+		shoot_cd = lerpf(1.0, 3.0, f)
 		volley += 1
+		var step = deg_to_rad(randf_range(12.0, 24.0))
+		var k = randi() % 6
 		if player.game:
 			for i in 6:
-				var a = base + deg_to_rad((i - 2.5) * 14.0)
+				var a = d.angle() + float(i - k) * step
+				if i != k: a += randf_range(-0.06, 0.06)
 				player.game.add_enemy_bullet(global_position, Vector2.from_angle(a), bullet_damage)
 
 func _boss_square(d: Vector2, dist: float, delta: float):
@@ -239,3 +268,113 @@ func _boss_square(d: Vector2, dist: float, delta: float):
 	if boss_t >= interval:
 		boss_t = 0.0
 		if player.game: player.game.spawn_cells(randi_range(6, 10))
+
+func _add_label():
+	label = Label.new()
+	label.text = "e^(iπ)+1=0"
+	label.size = Vector2(radius * 2.0, 20.0)
+	label.position = Vector2(-radius, -11.0)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_color_override("font_color", Color("F2B705"))
+	label.add_theme_color_override("font_outline_color", Color.BLACK)
+	label.add_theme_constant_override("outline_size", 4)
+	label.add_theme_font_size_override("font_size", 14)
+	add_child(label)
+
+func _boss_limit(d: Vector2, dist: float, delta: float):
+	if tp_state == 0: _limit_phase_check()
+	if trans > 0.0:
+		trans -= delta
+		body.modulate.a = 0.35 if int(trans * 12.0) % 2 == 0 else 1.0
+		if trans <= 0.0: body.modulate.a = 1.0
+		return
+	if tp_state == 1:
+		tp_t += delta
+		queue_redraw()
+		if not ghost:
+			body.scale = Vector2.ONE * (1.0 + 0.06 * sin(tp_t * 30.0))
+		if tp_t >= 0.8 and not ghost:
+			ghost = true
+			body.visible = false
+			body.scale = Vector2.ONE
+			set_deferred("monitorable", false)
+			if player.game: player.game._explode(global_position, color, 30.0)
+		if tp_t >= 1.3:
+			global_position = tp_target
+			reset_physics_interpolation()
+			ghost = false
+			body.set_deferred("visible", true)
+			set_deferred("monitorable", true)
+			if player.game: player.game._explode(global_position, color, 30.0)
+			tp_state = 0
+			tp_cd = 5.0 if phase >= 4 else 7.0
+			boss_state = 0
+			boss_t = 0.0
+			shoot_cd = 1.0
+			queue_redraw()
+		return
+	tp_cd -= delta
+	if tp_cd <= 0.0:
+		_start_teleport()
+		return
+	match phase:
+		0: _boss_triangle(d, dist, delta)
+		1: _boss_square(d, dist, delta)
+		2: _boss_pentagon(d, dist, delta)
+		3: _boss_golden(d, dist, delta)
+		4: _boss_spiral(d, dist, delta)
+
+func _start_teleport():
+	tp_state = 1
+	tp_t = 0.0
+	tp_target = global_position
+	for i in 30:
+		var p = Vector2(randf_range(Game.ARENA.position.x + 80.0, Game.ARENA.end.x - 80.0), randf_range(Game.ARENA.position.y + 80.0, Game.ARENA.end.y - 80.0))
+		if p.distance_to(player.global_position) >= 300.0:
+			tp_target = p
+			break
+
+func _limit_phase_check():
+	var f = hp / max_hp
+	var ph = 0
+	if f <= 0.30: ph = 4
+	elif f <= 0.45: ph = 3
+	elif f <= 0.60: ph = 2
+	elif f <= 0.80: ph = 1
+	if ph != phase:
+		phase = ph
+		trans = 1.0
+		boss_state = 0
+		boss_t = 0.0
+		shoot_cd = 1.0
+		helpers.clear()
+		match phase:
+			0: sides = 3; color = Color("E8590C"); speed = 100.0
+			1: sides = 4; color = Color("D9A400"); speed = 70.0
+			2: sides = 5; color = Color("7B3FBF"); speed = 50.0
+			3: sides = 6; color = Color("D62828"); speed = 45.0
+			4: sides = 0; speed = 45.0
+		if phase < 4: _build_shape()
+		if player and player.game and player.game.hud:
+			player.game.hud.banner(PHASE_NAMES[phase])
+	if phase == 4:
+		var n = clampi(7 + int((0.30 - f) / 0.30 * 41.0), 7, 48)
+		if n != sides:
+			sides = n
+			color = Color("2E9E44") if n == 7 else Color.from_hsv(fposmod(0.33 + float(n - 7) * 0.037, 1.0), 0.65, 0.8)
+			_build_shape()
+
+func _boss_spiral(d: Vector2, dist: float, delta: float):
+	if dist > 350.0: global_position += d.normalized() * speed * delta
+	elif dist < 200.0: global_position -= d.normalized() * speed * 0.8 * delta
+	shoot_cd -= delta
+	if shoot_cd <= 0.0:
+		var t = clampf(float(sides - 7) / 41.0, 0.0, 1.0)
+		shoot_cd = lerpf(1.2, 0.4, t)
+		var cnt = 7 + int(t * 13.0) + randi_range(-1, 1)
+		if player.game:
+			for i in cnt:
+				var a = d.angle() + TAU * float(i) / float(cnt)
+				if i > 0: a += randf_range(-0.09, 0.09)
+				player.game.add_enemy_bullet(global_position, Vector2.from_angle(a), bullet_damage)

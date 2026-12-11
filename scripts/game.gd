@@ -2,8 +2,8 @@ extends Node2D
 
 const BOSS_WAVE := 2
 const MAX_STAGE := 3
-const LEVEL_BOSSES = ["boss_square", "boss_golden", "boss_pentagon"]
-const LEVEL_NAMES = ["Контрольная клетка", "Золотое сечение", "Пятиугольник"]
+const LEVEL_BOSSES = ["boss_square", "boss_golden", "boss_limit"]
+const LEVEL_NAMES = ["Контрольная клетка", "Золотое сечение", "Предел"]
 const ENDLESS_BOSSES = ["boss_triangle", "boss_square", "boss_pentagon", "boss_golden"]
 const ENDLESS_NAMES = ["Треугольник", "Контрольная клетка", "Пятиугольник", "Золотое сечение"]
 
@@ -59,6 +59,12 @@ func _ready():
 	add_child(hud)
 	hud.game = self
 	hud.set_hp(player.hp, player.max_hp)
+	var arrow_layer = CanvasLayer.new()
+	arrow_layer.layer = 3
+	var arrow = Node2D.new()
+	arrow.set_script(preload("res://scripts/boss_arrow.gd"))
+	arrow_layer.add_child(arrow)
+	add_child(arrow_layer)
 	_start_wave(1)
 	running = true
 
@@ -347,7 +353,7 @@ func add_bullet(b):
 	bullets_root.add_child(b)
 
 func add_enemy_bullet(pos: Vector2, dir: Vector2, dmg: float):
-	if get_tree().get_nodes_in_group("enemy_bullet").size() >= 80: return
+	if get_tree().get_nodes_in_group("enemy_bullet").size() >= 160: return
 	var b = Node2D.new()
 	b.set_script(preload("res://scripts/enemy_bullet.gd"))
 	b.dir = dir
