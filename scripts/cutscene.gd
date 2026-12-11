@@ -154,6 +154,9 @@ func _draw() -> void:
 		"exam": _art_exam(art, lw)
 		"grid": _art_grid(art, lw)
 		"glitch": _art_glitch(art, lw)
+		"hives": _art_hives(art, lw)
+		"delta": _art_delta(art, lw)
+		"waves": _art_waves(art, lw)
 
 func _sym(pos: Vector2, ch: String, fs: int, col: Color) -> void:
 	var w: float = _font.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
@@ -289,3 +292,55 @@ func _art_glitch(r: Rect2, lw: float) -> void:
 	var hc := r.position + Vector2(r.size.x * 0.82, r.size.y * 0.52)
 	_poly(hc, u * 0.26, 6, 0.0, Color("#D62828"), lw * 1.5)
 	_sym(hc + Vector2(0.0, -u * 0.36), "φ", int(u * 0.14), GOLD)
+
+func _art_hives(r: Rect2, lw: float) -> void:
+	var u: float = minf(r.size.x, r.size.y)
+	var c := r.position + Vector2(r.size.x * 0.5, r.size.y * 0.5)
+	_poly(c, u * 0.28, 6, 0.0, Color("#D62828"), lw * 1.5)
+	var crack := PackedVector2Array([
+		c + Vector2(-u * 0.05, -u * 0.28),
+		c + Vector2(u * 0.06, -u * 0.1),
+		c + Vector2(-u * 0.07, u * 0.05),
+		c + Vector2(u * 0.04, u * 0.28),
+	])
+	draw_polyline(crack, INK, lw, true)
+	for i in 6:
+		var a: float = TAU * float(i) / 6.0 + 0.26
+		var off := Vector2(cos(a), sin(a)) * u * 0.46
+		_poly(c + off, u * 0.08, 6, a, Color("#D62828"), lw)
+
+func _art_delta(r: Rect2, lw: float) -> void:
+	var u: float = minf(r.size.x, r.size.y)
+	_sym(r.position + Vector2(r.size.x * 0.15, r.size.y * 0.5), "Δ", int(u * 0.4), INK)
+	var sides := [3, 4, 5, 6]
+	for i in sides.size():
+		var t: float = float(i) / float(sides.size())
+		var pos := Vector2(
+			r.position.x + r.size.x * (0.36 + t * 0.32),
+			r.position.y + r.size.y * 0.52
+		)
+		_poly(pos, u * (0.06 + t * 0.08), sides[i], 0.0, Color(INK, 0.12), lw)
+	var ghost := r.position + Vector2(r.size.x * 0.84, r.size.y * 0.52)
+	var pts := PackedVector2Array()
+	for i in 24:
+		var a: float = TAU * float(i) / 24.0
+		pts.append(ghost + Vector2(cos(a), sin(a)) * u * 0.15)
+	pts.append(pts[0])
+	draw_polyline(pts, Color(INK, 0.35), lw, true)
+	_sym(ghost + Vector2(0.0, -u * 0.26), "…", int(u * 0.16), Color(INK, 0.55))
+
+func _art_waves(r: Rect2, lw: float) -> void:
+	var u: float = minf(r.size.x, r.size.y)
+	var mid_y: float = r.position.y + r.size.y * 0.55
+	var sin_pts := PackedVector2Array()
+	var cos_pts := PackedVector2Array()
+	for i in 37:
+		var t: float = float(i) / 36.0
+		var x: float = r.position.x + t * r.size.x
+		var ph: float = t * TAU * 2.0
+		sin_pts.append(Vector2(x, mid_y + sin(ph) * u * 0.12))
+		cos_pts.append(Vector2(x, mid_y + cos(ph) * u * 0.12))
+	draw_polyline(sin_pts, Color("#2B5CC4"), lw * 1.5, true)
+	draw_polyline(cos_pts, Color("#3E9C5C"), lw * 1.5, true)
+	_sym(r.position + Vector2(r.size.x * 0.5, mid_y - u * 0.28), "π", int(u * 0.28), INK)
+	_sym(r.get_center() + Vector2(0.0, -r.size.y * 0.3), "e … i … 1 … 0", int(u * 0.14), Color(INK, 0.5))
