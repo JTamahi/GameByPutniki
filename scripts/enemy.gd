@@ -89,11 +89,11 @@ func setup(k: String, wave: int, diff: float):
 		"tri_pink": hp = 12 * w; speed = 300; damage = 6; xp = 1; credits = 1; radius = 10; color = Color("FFB6D5"); sides = 3
 		"pentagon": hp = 70 * w; speed = 65; damage = 16; xp = 4; credits = 4; radius = 33; color = Color("7B3FBF"); sides = 5
 		"hexagon": hp = 70 * w; speed = 65; damage = 12; xp = 6; credits = 6; radius = 33; color = Color("D62828"); sides = 6
-		"boss_triangle": hp = 800; speed = 100; damage = 24; xp = 20; credits = 30; radius = 48; color = Color("E8590C"); sides = 3
-		"boss_pentagon": hp = 1000; speed = 50; damage = 24; xp = 25; credits = 40; radius = 60; color = Color("7B3FBF"); sides = 5
-		"boss_golden": hp = 1200; speed = 45; damage = 20; xp = 30; credits = 50; radius = 60; color = Color("D62828"); sides = 6
-		"boss_square": hp = 900; speed = 70; damage = 24; xp = 20; credits = 30; radius = 48; color = Color("D9A400"); sides = 4
-		"boss_limit": hp = 900; speed = 100; damage = 30; xp = 50; credits = 100; radius = 70; color = Color("E8590C"); sides = 3
+		"boss_triangle": hp = 1000; speed = 110; damage = 24; xp = 20; credits = 30; radius = 48; color = Color("E8590C"); sides = 3
+		"boss_pentagon": hp = 1500; speed = 60; damage = 24; xp = 25; credits = 40; radius = 60; color = Color("7B3FBF"); sides = 5
+		"boss_golden": hp = 1500; speed = 50; damage = 20; xp = 30; credits = 50; radius = 60; color = Color("D62828"); sides = 6
+		"boss_square": hp = 1300; speed = 90; damage = 24; xp = 20; credits = 30; radius = 48; color = Color("D9A400"); sides = 4
+		"boss_limit": hp = 2700; speed = 100; damage = 30; xp = 50; credits = 100; radius = 70; color = Color("E8590C"); sides = 3
 	hp *= diff; max_hp = hp; damage *= diff
 	bullet_damage = 8.0 * diff
 	col.shape.radius = radius

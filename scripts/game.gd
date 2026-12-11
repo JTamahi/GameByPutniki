@@ -1,6 +1,6 @@
 extends Node2D
 
-const BOSS_WAVE := 2
+const BOSS_WAVE := 5
 const MAX_STAGE := 3
 const LEVEL_BOSSES = ["boss_square", "boss_golden", "boss_limit"]
 const LEVEL_NAMES = ["Контрольная клетка", "Золотое сечение", "Предел"]
@@ -184,6 +184,7 @@ func _start_wave(n: int):
 	if n == 1 and mode == "level": t = "УРОВЕНЬ %d\nВОЛНА 1" % stage
 	if _is_boss_wave(n): t = "ВОЛНА %d: БОСС" % n
 	if hud: hud.banner(t)
+	Music.change("boss_open" if _is_boss_wave(n) else "level")
 	Sfx.play("click", 0.6)
 
 func _spawn_boss():
@@ -344,6 +345,7 @@ func _wave_complete():
 	if mode == "level" and wave >= BOSS_WAVE:
 		stage_done = true
 		Sfx.play("win", 0.9)
+		Music.change("victory")
 		if stage >= MAX_STAGE:
 			score += 500
 			if hud: hud.banner("ПРЕДЕЛ ДОСТИГНУТ! +500")
@@ -428,6 +430,7 @@ func _on_hp_changed(hp, maxhp):
 func _on_player_died():
 	running = false
 	Sfx.play("over", 0.9)
+	Music.stop()
 	_explode(player.global_position, UI.CYAN, 30)
 	player.queue_free()
 	Game.record_run(score, wave, run_credits, false, scene_file_path)

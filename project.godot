@@ -20,6 +20,7 @@ config/icon="uid://bwiv5y6jiuigx"
 Game="*uid://bufklf3t5jxbb"
 Sfx="*uid://cttc5aoy56vmk"
 UI="*uid://uvldcdc3p02w"
+Music="*uid://b7s3d5dw60ocy"
 
 [display]
 

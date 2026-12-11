@@ -77,9 +77,7 @@ func _build():
 
 	var joy = preload("res://scenes/Joystick.tscn").instantiate()
 	root.add_child(joy)
-	joy.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	joy.offset_left = 24; joy.offset_top = -360; joy.offset_right = 244; joy.offset_bottom = -140
-
+	
 	banner_lbl = UI.label("", 40, UI.CYAN)
 	banner_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(banner_lbl)

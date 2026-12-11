@@ -8,6 +8,7 @@ func _ready():
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	theme = UI.theme
 	UI.add_bg(self)
+	Music.change("menu")
 	if Game.splash_shown:
 		_build_menu()
 	else:

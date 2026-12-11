@@ -139,6 +139,32 @@ func build_settings(v: Container):
 	df.text = "Сложность: " + DIFF_NAMES[int(Game.settings.difficulty)]
 	df.pressed.connect(_cycle_diff.bind(df))
 	v.add_child(df)
+	v.add_child(label("Джойстик", 18, DIM))
+	var jrow = HBoxContainer.new()
+	jrow.add_theme_constant_override("separation", 4)
+	jrow.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(jrow)
+	var jside = button("", func(): pass)
+	jside.custom_minimum_size = Vector2(168, 54)
+	jside.clip_text = true
+	jside.text = _joy_side_text()
+	jside.pressed.connect(_toggle_joy_side.bind(jside))
+	jrow.add_child(jside)
+	var jmode = button("", func(): pass)
+	jmode.custom_minimum_size = Vector2(168, 54)
+	jmode.clip_text = true
+	jmode.text = _joy_mode_text()
+	jmode.pressed.connect(_toggle_joy_mode.bind(jmode))
+	jrow.add_child(jmode)
+	v.add_child(label("Размер джойстика", 18, DIM))
+	var jsz = slider(1.0, func(val):
+		Game.settings.joy_size = val
+		_joy_apply())
+	jsz.min_value = 0.6
+	jsz.max_value = 1.6
+	jsz.step = 0.1
+	jsz.value = float(Game.settings.joy_size)
+	v.add_child(jsz)
 
 const DIFF_NAMES = ["Лёгкая", "Нормальная", "Тяжёлая"]
 
@@ -192,3 +218,23 @@ func card(title_text: String, desc: String, accent: Color, cb: Callable, size :=
 	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(d)
 	return b
+
+func _joy_side_text() -> String:
+	return "Слева" if Game.settings.joy_side == "left" else "Справа"
+
+func _joy_mode_text() -> String:
+	return "Плавающий" if Game.settings.joy_float else "Фиксир."
+
+func _toggle_joy_side(b: Button):
+	Game.settings.joy_side = "right" if Game.settings.joy_side == "left" else "left"
+	b.text = _joy_side_text()
+	_joy_apply()
+
+func _toggle_joy_mode(b: Button):
+	Game.settings.joy_float = not Game.settings.joy_float
+	b.text = _joy_mode_text()
+	_joy_apply()
+
+func _joy_apply():
+	get_tree().call_group("joystick", "apply_settings")
+	Game.save_game()
