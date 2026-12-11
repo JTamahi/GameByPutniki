@@ -168,6 +168,9 @@ func _ranged_move(d: Vector2, dist: float, delta: float):
 func take_damage(amount: float, crit := false):
 	if dead: return
 	if trans > 0.0 or ghost: return
+	if player and player.game:
+		player.game.dmg_dealt += minf(amount, maxf(hp, 0.0))
+		if crit: player.game.crit_hits += 1
 	hp -= amount
 	hp_changed.emit(hp, max_hp)
 	hit_flash = 0.1

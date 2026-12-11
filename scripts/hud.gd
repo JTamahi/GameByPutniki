@@ -15,7 +15,8 @@ var boss_bar: ProgressBar
 var level_panel: Control
 var pause_panel: Control
 var cards_root: HBoxContainer
-var pause_menu: VBoxContainer
+var pause_menu: Control
+var stats_box: VBoxContainer
 var settings_menu: VBoxContainer
 
 func _ready():
@@ -101,18 +102,31 @@ func _build():
 	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	pause_panel.add_child(cc)
 	var card = PanelContainer.new()
+	card.add_theme_stylebox_override("panel", UI._sb(Color(1, 1, 1, 0.97), UI.ca(UI.CYAN, 0.5), 2, 18))
 	cc.add_child(card)
 	var box = VBoxContainer.new()
 	box.add_theme_constant_override("separation", 14)
 	card.add_child(box)
 
-	pause_menu = VBoxContainer.new()
-	pause_menu.add_theme_constant_override("separation", 14)
+	pause_menu = HBoxContainer.new()
+	pause_menu.add_theme_constant_override("separation", 28)
 	box.add_child(pause_menu)
-	pause_menu.add_child(UI.title("ПАУЗА", 44))
-	pause_menu.add_child(UI.button("Продолжить", func(): game.toggle_pause()))
-	pause_menu.add_child(UI.button("Настройки", func(): _pause_page(true)))
-	pause_menu.add_child(UI.button("В меню", func(): game.quit_to_menu()))
+	var left = VBoxContainer.new()
+	left.add_theme_constant_override("separation", 12)
+	left.custom_minimum_size = Vector2(250, 0)
+	pause_menu.add_child(left)
+	left.add_child(UI.title("ПАУЗА", 42))
+	var psub = UI.label("Забег на паузе", 16, UI.DIM)
+	psub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	left.add_child(psub)
+	left.add_child(UI.primary_button("Продолжить", func(): game.toggle_pause()))
+	left.add_child(UI.button("Настройки", func(): _pause_page(true)))
+	left.add_child(UI.button("В меню", func(): game.quit_to_menu()))
+	pause_menu.add_child(VSeparator.new())
+	stats_box = VBoxContainer.new()
+	stats_box.custom_minimum_size = Vector2(560, 0)
+	stats_box.add_theme_constant_override("separation", 6)
+	pause_menu.add_child(stats_box)
 
 	settings_menu = VBoxContainer.new()
 	settings_menu.add_theme_constant_override("separation", 14)
@@ -182,6 +196,7 @@ func hide_level_up():
 func show_pause(v: bool):
 	_pause_page(false)
 	pause_panel.visible = v
+	if v: _fill_pause_stats()
 
 func show_boss(n: String, hp, maxhp):
 	boss_name_lbl.text = n
@@ -198,3 +213,69 @@ func set_boss_hp(hp, maxhp):
 
 func hide_boss():
 	boss_box.visible = false
+
+func _head(parent: Control, text: String):
+	parent.add_child(UI.label(text, 15, UI.CYAN))
+	parent.add_child(HSeparator.new())
+
+func _row(parent: Control, k: String, v: String, vc := UI.TEXT):
+	var h = HBoxContainer.new()
+	var a = UI.label(k, 17, UI.DIM)
+	a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var b = UI.label(v, 17, vc)
+	b.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	h.add_child(a)
+	h.add_child(b)
+	parent.add_child(h)
+
+func _fill_pause_stats():
+	for c in stats_box.get_children(): c.queue_free()
+	var g = game
+	var s = g.stats
+	var top = HBoxContainer.new()
+	top.add_theme_constant_override("separation", 28)
+	stats_box.add_child(top)
+	var c1 = VBoxContainer.new()
+	var c2 = VBoxContainer.new()
+	for c in [c1, c2]:
+		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		c.add_theme_constant_override("separation", 4)
+		top.add_child(c)
+	_head(c1, "ХАРАКТЕРИСТИКИ")
+	_row(c1, "Урон", "%.1f" % float(s.damage))
+	_row(c1, "Скорострельность", "%.1f/с" % (1.0 / float(s.fire_interval)))
+	_row(c1, "Снарядов за залп", str(int(s.multishot)))
+	_row(c1, "Пробитие", str(int(s.pierce)))
+	_row(c1, "Шанс крита", "%d%%" % int(round(float(s.crit) * 100.0)))
+	_row(c1, "Скорость", str(int(s.speed)))
+	_row(c1, "Макс. HP", str(int(s.hp)))
+	_row(c1, "Радиус сбора", str(int(s.magnet)))
+	_head(c2, "УЛУЧШЕНИЯ")
+	var any = false
+	for id in g.UPG_NAMES:
+		var n = int(g.picked.get(id, 0))
+		if n > 0:
+			any = true
+			_row(c2, g.UPG_NAMES[id], "× %d" % n, UI.GREEN)
+	if not any: c2.add_child(UI.label("Пока ничего не выбрано", 16, UI.DIM))
+	_head(stats_box, "СТАТИСТИКА ЗАБЕГА")
+	var grid = GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 20)
+	grid.add_theme_constant_override("v_separation", 4)
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stats_box.add_child(grid)
+	var dps = g.dmg_dealt / maxf(g.time, 1.0)
+	var items = [
+		["Нанесено урона", str(int(g.dmg_dealt))], ["Получено урона", str(int(g.dmg_taken))],
+		["Убито врагов", str(g.kills)], ["Выстрелов", str(g.shots)],
+		["Критических", str(g.crit_hits)], ["Урон в секунду", "%.1f" % dps],
+		["Символов", str(g.run_credits)], ["Время", "%02d:%02d" % [int(g.time) / 60, int(g.time) % 60]],
+	]
+	for it in items:
+		var l = UI.label(it[0], 17, UI.DIM)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var val = UI.label(it[1], 17, UI.TEXT)
+		val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		grid.add_child(l)
+		grid.add_child(val)

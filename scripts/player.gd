@@ -100,10 +100,12 @@ func _shoot(target):
 		b.dir = d; b.speed = bullet_speed; b.damage = damage
 		b.pierce = pierce; b.crit = randf() < crit
 		game.add_bullet(b)
+		game.shots += 1
 	Sfx.play("laser", 0.5, randf_range(0.95, 1.05))
 
 func take_damage(amount: float):
 	if invuln > 0: return
+	if game: game.dmg_taken += amount
 	hp -= amount
 	invuln = 0.5
 	hp_changed.emit(hp, max_hp)

@@ -39,6 +39,12 @@ var stats := {}
 var victory_shown := false
 var stage := 1
 var stage_done := false
+const UPG_NAMES = {"dmg": "Урон +25%", "rate": "Скорострельность", "multi": "Двойной выстрел", "speed": "Ускорение", "hp": "Устойчивость", "magnet": "Магнит", "pierce": "Пробитие", "crit": "Крит. шанс"}
+var picked := {}
+var dmg_dealt := 0.0
+var dmg_taken := 0.0
+var shots := 0
+var crit_hits := 0
 
 var enemy_scene = preload("res://scenes/Enemy.tscn")
 var pickup_scene = preload("res://scenes/Pickup.tscn")
@@ -310,6 +316,7 @@ func _pick_upgrades(n: int) -> Array:
 	return pool.slice(0, n)
 
 func apply_upgrade(id: String):
+	picked[id] = int(picked.get(id, 0)) + 1
 	match id:
 		"dmg": stats.damage *= 1.25
 		"rate": stats.fire_interval = maxf(0.1, stats.fire_interval * 0.88)

@@ -151,3 +151,44 @@ func _cycle_diff(b: Button):
 	Game.settings.difficulty = (int(Game.settings.difficulty) + 1) % 3
 	b.text = "Сложность: " + DIFF_NAMES[int(Game.settings.difficulty)]
 	Game.save_game()
+
+func primary_button(text: String, cb: Callable) -> Button:
+	var b = button(text, cb)
+	b.custom_minimum_size = Vector2(280, 64)
+	b.add_theme_font_size_override("font_size", 24)
+	b.add_theme_stylebox_override("normal", _sb(CYAN, CYAN, 0, 12))
+	b.add_theme_stylebox_override("hover", _sb(Color("2b4fc4"), Color("2b4fc4"), 0, 12))
+	b.add_theme_stylebox_override("pressed", _sb(Color("14307f"), Color("14307f"), 0, 12))
+	b.add_theme_stylebox_override("focus", _sb(Color(0, 0, 0, 0), CYAN, 2, 12))
+	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		b.add_theme_color_override(c, Color.WHITE)
+	return b
+
+func card(title_text: String, desc: String, accent: Color, cb: Callable, size := Vector2(340, 220)) -> Button:
+	var b = Button.new()
+	b.custom_minimum_size = size
+	b.pressed.connect(cb)
+	b.pressed.connect(func(): Sfx.play("click"))
+	b.add_theme_stylebox_override("normal", _sb(Color(1, 1, 1, 0.95), ca(accent, 0.6), 2, 14))
+	b.add_theme_stylebox_override("hover", _sb(Color(0.95, 0.97, 1, 1), accent, 3, 14))
+	b.add_theme_stylebox_override("pressed", _sb(Color(0.88, 0.92, 1, 1), accent, 3, 14))
+	b.add_theme_stylebox_override("focus", _sb(Color(0, 0, 0, 0), accent, 0, 14))
+	var strip = ColorRect.new()
+	strip.color = accent
+	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(strip)
+	strip.position = Vector2(22, 20)
+	strip.size = Vector2(44, 5)
+	var v = VBoxContainer.new()
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_theme_constant_override("separation", 8)
+	b.add_child(v)
+	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	v.offset_left = 22; v.offset_top = 34; v.offset_right = -22; v.offset_bottom = -16
+	var t = label(title_text, 24, accent)
+	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(t)
+	var d = label(desc, 16, DIM)
+	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(d)
+	return b

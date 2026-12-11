@@ -41,11 +41,14 @@ func _build_menu():
 	var stats = UI.label("Рекорд: %d   Лучшая волна: %d   Символы: %d" % [Game.high_score, Game.best_wave, Game.credits], 18, UI.DIM)
 	stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(stats)
-	v.add_child(UI.button("ИГРАТЬ", func(): _show_modes()))
+	v.add_child(UI.primary_button("ИГРАТЬ", func(): _show_modes()))
 	v.add_child(UI.button("МАСТЕРСКАЯ ФОРМУЛ", func(): get_tree().change_scene_to_file("res://scenes/Workshop.tscn")))
 	v.add_child(UI.button("НАСТРОЙКИ", func(): _show_settings()))
 	v.add_child(UI.button("ОБ ИГРЕ", func(): get_tree().change_scene_to_file("res://scenes/About.tscn")))
 	v.add_child(UI.button("ВЫХОД", func(): _confirm_quit()))
+	var ver = UI.label("v%s · byPutniki" % Game.VERSION, 14, UI.DIM)
+	ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(ver)
 
 func _show_modes():
 	if modes_panel:
@@ -73,11 +76,21 @@ func _show_modes():
 	v.add_theme_constant_override("separation", 14)
 	cc.add_child(v)
 
+	v.add_theme_constant_override("separation", 18)
 	v.add_child(UI.title("РЕЖИМ ИГРЫ", 40))
-	v.add_child(UI.button("СЮЖЕТНЫЙ РЕЖИМ", func(): _show_story_levels()))
-	v.add_child(UI.button("БЕСКОНЕЧНЫЙ РЕЖИМ", func():
-		get_tree().change_scene_to_file("res://scenes/Game.tscn")))
-	v.add_child(UI.button("НАЗАД", func(): modes_panel.visible = false))
+	var hint = UI.label("Выберите, как играть", 18, UI.DIM)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(hint)
+	var row = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 20)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(row)
+	row.add_child(UI.card("СЮЖЕТНЫЙ РЕЖИМ", "Три главы с историей π и боссом в конце каждой. Пройдите их все, чтобы дойти до Предела.", UI.CYAN, func(): _show_story_levels(), Vector2(370, 220)))
+	row.add_child(UI.card("БЕСКОНЕЧНЫЙ РЕЖИМ", "Волны без конца, босс каждые 10 волн. Враги крепчают, нужно продержаться как можно дольше.\n\nРекорд: %d" % Game.high_score, UI.MAGENTA, func():
+		get_tree().change_scene_to_file("res://scenes/Game.tscn"), Vector2(370, 220)))
+	var back = UI.button("НАЗАД", func(): modes_panel.visible = false)
+	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(back)
 	
 func _show_story_levels():
 	# Закрываем панель режимов, чтобы не плодить окна
@@ -105,11 +118,27 @@ func _show_story_levels():
 	v.add_theme_constant_override("separation", 14)
 	cc.add_child(v)
 
+	v.add_theme_constant_override("separation", 18)
 	v.add_child(UI.title("СЮЖЕТНЫЙ РЕЖИМ", 40))
-	v.add_child(UI.button("УРОВЕНЬ 1", func(): _start_story_level(1)))
-	v.add_child(UI.button("УРОВЕНЬ 2", func(): _start_story_level(2)))
-	v.add_child(UI.button("УРОВЕНЬ 3", func(): _start_story_level(3)))
-	v.add_child(UI.button("НАЗАД", func(): panel.queue_free(); _show_modes()))
+	var hint = UI.label("Выберите главу", 18, UI.DIM)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(hint)
+	var row = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 20)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(row)
+	var chapters = [
+		["I. Кромка листа", "π просыпается на краю листа и идёт к Сгибу, где застрял Предел.\n\nБосс: Контрольная клетка", UI.GREEN],
+		["II. Сгиб", "Лист крошится на квадраты, сетка слушается врагов. Впереди идол геометрии.\n\nБосс: Золотое сечение", UI.AMBER],
+		["III. Окрестность", "Предел наращивает грани без остановки. Он не злой, он застрял.\n\nБосс: Предел", UI.MAGENTA],
+	]
+	for i in 3:
+		var n = i + 1
+		var ch = chapters[i]
+		row.add_child(UI.card(ch[0], ch[1], ch[2], func(): _start_story_level(n), Vector2(340, 260)))
+	var back = UI.button("НАЗАД", func(): panel.queue_free(); _show_modes())
+	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(back)
 
 func _start_story_level(level: int):
 	var key: String = ""
