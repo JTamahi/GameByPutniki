@@ -1,5 +1,11 @@
 extends Node2D
 
+const BOSS_WAVE := 2
+const MAX_STAGE := 3
+
+@export_enum("endless", "level") var mode := "endless"
+@export var stage_id := 1
+
 var player
 var camera: Camera2D
 var enemies_root: Node2D
@@ -27,6 +33,8 @@ var diff := 1.0
 var rng = RandomNumberGenerator.new()
 var stats := {}
 var victory_shown := false
+var stage := 1
+var stage_done := false
 
 var enemy_scene = preload("res://scenes/Enemy.tscn")
 var pickup_scene = preload("res://scenes/Pickup.tscn")
@@ -37,6 +45,7 @@ func _ready():
 	rng.randomize()
 	diff = [0.8, 1.0, 1.3][int(Game.settings.difficulty)]
 	_build_world()
+	stage = stage_id if mode == "level" else 1
 	_init_stats()
 	_spawn_player()
 	camera.global_position = player.global_position
@@ -93,6 +102,32 @@ func _physics_process(_delta):
 	if not running or paused: return
 	if player and is_instance_valid(player):
 		camera.global_position = player.global_position
+	_separate_enemies()
+
+func _separate_enemies():
+	var list = enemies_root.get_children()
+	var grid := {}
+	for e in list:
+		var c = Vector2i(floori(e.global_position.x / 100.0), floori(e.global_position.y / 100.0))
+		if not grid.has(c): grid[c] = []
+		grid[c].append(e)
+	for e in list:
+		var c = Vector2i(floori(e.global_position.x / 100.0), floori(e.global_position.y / 100.0))
+		for dx in range(-1, 2):
+			for dy in range(-1, 2):
+				var cell = Vector2i(c.x + dx, c.y + dy)
+				if not grid.has(cell): continue
+				for o in grid[cell]:
+					if o.get_instance_id() <= e.get_instance_id(): continue
+					var dv = e.global_position - o.global_position
+					var min_d = (e.radius + o.radius) * 0.9
+					var dsq = dv.length_squared()
+					if dsq >= min_d * min_d: continue
+					var dist = sqrt(dsq)
+					var dir = dv / dist if dist > 0.01 else Vector2.from_angle(rng.randf() * TAU)
+					var push = dir * (min_d - dist) * 0.35
+					e.global_position += push
+					o.global_position -= push
 
 func _process(delta):
 	if not running or paused: return
@@ -105,10 +140,10 @@ func _process(delta):
 	if spawning:
 		spawn_timer -= delta
 		if spawn_timer <= 0 and to_spawn > 0:
-			_spawn_enemy()
-			to_spawn -= 1
+			if _spawn_enemy():
+				to_spawn -= 1
 			spawn_timer = spawn_interval
-		if to_spawn <= 0: spawning = false
+			if to_spawn <= 0: spawning = false
 	if not spawning and to_spawn <= 0 and alive_enemies <= 0 and between_waves <= 0:
 		_wave_complete()
 	if between_waves > 0:
@@ -124,36 +159,64 @@ func _start_wave(n: int):
 	spawn_interval = maxf(0.25, 1.1 - n * 0.06)
 	spawning = true
 	spawn_timer = 0.3
-	if n % 5 == 0:
+	if _is_boss_wave(n):
 		to_spawn = int(base * 0.5)
 		_spawn_boss()
-	if hud: hud.banner("ВОЛНА %d" % n)
+	var t = "ВОЛНА %d" % n
+	if n == 1 and mode == "level": t = "УРОВЕНЬ %d\nВОЛНА 1" % stage
+	if _is_boss_wave(n): t = "ВОЛНА %d: БОСС" % n
+	if hud: hud.banner(t)
 	Sfx.play("click", 0.6)
 
 func _spawn_boss():
 	var e = enemy_scene.instantiate()
-	enemies_root.add_child(e)
+	e.position = _spawn_pos()
 	e.player = player
-	e.setup("boss", wave, diff)
-	e.global_position = _spawn_pos()
+	enemies_root.add_child(e)
+	e.setup("boss", _hp_wave(), diff)
 	e.killed.connect(_on_enemy_killed)
 	alive_enemies += 1
+	if hud:
+		hud.show_boss(_boss_name(), e.hp, e.max_hp)
+		e.hp_changed.connect(hud.set_boss_hp)
 
-func _spawn_enemy():
-	if alive_enemies > 70:
-		to_spawn = 0
-		return
+func _max_alive() -> int:
+	return int(clampf(30.0 + wave * 3.0, 30.0, 60.0))
+
+func _count_kind(k: String) -> int:
+	var c = 0
+	for e in enemies_root.get_children():
+		if e.kind == k: c += 1
+	return c
+
+func _pick_kind() -> String:
+	var pool = [["square", 40], ["tri_orange", 35]]
+	if wave >= 2 and _count_kind("tri_pink") < 25:
+		pool.append(["tri_pink", 20])
+	if wave >= 4 and _count_kind("pentagon") < 2 + floori(wave / 3.0):
+		pool.append(["pentagon", 10])
+	if wave >= 6 and _count_kind("hexagon") < mini(4, 1 + floori(wave / 3.0)):
+		pool.append(["hexagon", 7])
+	var total = 0
+	for p in pool: total += p[1]
+	var r = rng.randf() * total
+	for p in pool:
+		r -= p[1]
+		if r <= 0: return p[0]
+	return "square"
+
+func _spawn_enemy() -> bool:
+	if alive_enemies >= _max_alive():
+		return false
+	var kind = _pick_kind()
 	var e = enemy_scene.instantiate()
-	enemies_root.add_child(e)
-	var r = rng.randf()
-	var kind = "grunt"
-	if wave >= 2 and r < 0.3: kind = "chaser"
-	if wave >= 3 and r > 0.8: kind = "tank"
+	e.position = _spawn_pos()
 	e.player = player
+	enemies_root.add_child(e)
 	e.setup(kind, wave, diff)
-	e.global_position = _spawn_pos()
 	e.killed.connect(_on_enemy_killed)
 	alive_enemies += 1
+	return true
 
 func _spawn_pos() -> Vector2:
 	var a = rng.randf() * TAU
@@ -167,14 +230,29 @@ func _on_enemy_killed(enemy, expc, cred):
 	alive_enemies -= 1
 	kills += 1
 	score += 10 * expc
-	if enemy.kind == "boss": score += 200
+	if enemy.kind == "boss":
+		score += 200
+		if hud: hud.hide_boss()
 	var pk = pickup_scene.instantiate()
-	pickups_root.add_child(pk)
-	pk.global_position = enemy.global_position
+	pk.position = enemy.global_position
 	pk.player = player
 	pk.value = expc
+	pickups_root.add_child(pk)
 	_explode(enemy.global_position, enemy.color, enemy.radius)
 	shake(14.0 if enemy.kind == "boss" else 2.0)
+	if enemy.kind == "pentagon":
+		alive_enemies += 3
+		_split_pentagon.call_deferred(enemy.global_position)
+
+func _split_pentagon(pos: Vector2):
+	var a0 = rng.randf() * TAU
+	for i in 3:
+		var e = enemy_scene.instantiate()
+		e.position = pos + Vector2.from_angle(a0 + TAU * i / 3.0) * 24.0
+		e.player = player
+		enemies_root.add_child(e)
+		e.setup("tri_pink", wave, diff)
+		e.killed.connect(_on_enemy_killed)
 
 func collect_core(v: int):
 	xp += v
@@ -228,16 +306,42 @@ func apply_upgrade(id: String):
 	if hud: hud.hide_level_up()
 
 func _wave_complete():
-	if wave >= 10 and not victory_shown:
-		victory_shown = true
-		score += 500
-		if hud: hud.banner("ПРЕДЕЛ ДОСТИГНУТ! +500")
+	if stage_done: return
+	if mode == "level" and wave >= BOSS_WAVE:
+		stage_done = true
 		Sfx.play("win", 0.9)
-	else:
-		if hud: hud.banner("Волна %d пройдена" % wave)
+		if stage >= MAX_STAGE:
+			score += 500
+			if hud: hud.banner("ПРЕДЕЛ ДОСТИГНУТ! +500")
+		else:
+			score += 200
+			if hud: hud.banner("УРОВЕНЬ %d ПРОЙДЕН" % stage)
+		get_tree().create_timer(4.0).timeout.connect(_finish_run)
+		return
+	if hud: hud.banner("Волна %d пройдена" % wave)
 	between_waves = 2.5
 
+func _hp_wave() -> int:
+	return wave + (stage - 1) * 4
+
+func _finish_run():
+	if not running: return
+	running = false
+	get_tree().paused = false
+	Game.record_run(score, wave, run_credits, true, scene_file_path)
+	get_tree().change_scene_to_file("res://scenes/GameOver.tscn")
+
 func add_bullet(b):
+	bullets_root.add_child(b)
+
+func add_enemy_bullet(pos: Vector2, dir: Vector2, dmg: float):
+	if get_tree().get_nodes_in_group("enemy_bullet").size() >= 40: return
+	var b = Node2D.new()
+	b.set_script(preload("res://scripts/enemy_bullet.gd"))
+	b.dir = dir
+	b.damage = dmg
+	b.player = player
+	b.position = pos
 	bullets_root.add_child(b)
 
 func shake(amt: float):
@@ -272,7 +376,7 @@ func _on_player_died():
 	Sfx.play("over", 0.9)
 	_explode(player.global_position, UI.CYAN, 30)
 	player.queue_free()
-	Game.record_run(score, wave, run_credits)
+	Game.record_run(score, wave, run_credits, false, scene_file_path)
 	get_tree().paused = false
 	get_tree().create_timer(1.0).timeout.connect(func(): get_tree().change_scene_to_file("res://scenes/GameOver.tscn"))
 
@@ -284,4 +388,15 @@ func toggle_pause():
 
 func quit_to_menu():
 	get_tree().paused = false
+	Game.stage = 1
+	Game.carry = {}
 	get_tree().change_scene_to_file("res://scenes/MainMenu.tscn")
+	
+func _is_boss_wave(n: int) -> bool:
+	if mode == "level": return n == BOSS_WAVE
+	return n % BOSS_WAVE == 0
+
+func _boss_name() -> String:
+	var names = ["Контрольная клетка", "Золотое сечение", "Предел"]
+	var i = stage - 1 if mode == "level" else (int(wave / float(BOSS_WAVE)) - 1) % 3
+	return names[i]

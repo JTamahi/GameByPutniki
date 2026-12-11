@@ -1,0 +1,8 @@
+[gd_scene format=3 uid="uid://cnks5nn8pth5a"]
+
+[ext_resource type="Script" uid="uid://dptrp454flmv2" path="res://scripts/game.gd" id="1_m3x5m"]
+
+[node name="Node2D" type="Node2D" unique_id=1919360945]
+script = ExtResource("1_m3x5m")
+mode = "level"
+stage_id = 3

@@ -4,6 +4,7 @@ var value := 1
 var player
 var vel := Vector2.ZERO
 var t := 0.0
+var cos_wave := false
 
 func _ready():
 	collision_layer = 8
@@ -17,6 +18,7 @@ func _ready():
 	body_entered.connect(_on_body_entered)
 	var rng = RandomNumberGenerator.new(); rng.randomize()
 	vel = Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * 60
+	cos_wave = randf() < 0.5
 
 func _physics_process(delta):
 	t += delta
@@ -37,7 +39,9 @@ func _on_body_entered(body):
 
 func _draw():
 	var bob = sin(t * 4) * 2
-	var pts = PackedVector2Array([Vector2(0, -9 + bob), Vector2(7, bob), Vector2(0, 9 + bob), Vector2(-7, bob)])
-	draw_colored_polygon(pts, UI.ca(UI.GREEN, 0.3))
-	var pts2 = PackedVector2Array([Vector2(0, -6 + bob), Vector2(4.5, bob), Vector2(0, 6 + bob), Vector2(-4.5, bob)])
-	draw_colored_polygon(pts2, UI.GREEN)
+	var font = ThemeDB.fallback_font
+	var txt = "cos" if cos_wave else "sin"
+	var col = Color("00A652") if cos_wave else Color("0047FF")
+	var pos = Vector2(-16, 5 + bob)
+	draw_string(font, pos, txt, HORIZONTAL_ALIGNMENT_CENTER, 32, 15, col)
+	draw_string(font, pos + Vector2(0.7, 0), txt, HORIZONTAL_ALIGNMENT_CENTER, 32, 15, col)

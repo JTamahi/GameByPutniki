@@ -7,6 +7,7 @@ var pierce := 0
 var crit := false
 var life := 1.4
 var hit_ids := {}
+var sym := 0
 
 func _ready():
 	collision_layer = 4
@@ -19,6 +20,7 @@ func _ready():
 	add_child(cs)
 	area_entered.connect(_on_area_entered)
 	rotation = dir.angle()
+	sym = randi() % 4
 
 func _physics_process(delta):
 	global_position += dir * speed * delta
@@ -36,7 +38,18 @@ func _on_area_entered(area):
 		else: queue_free()
 
 func _draw():
-	var c = UI.AMBER if crit else UI.CYAN
-	draw_circle(Vector2.ZERO, 7, UI.ca(c, 0.25))
-	draw_circle(Vector2.ZERO, 4, c)
-	draw_circle(Vector2.ZERO, 2, Color.WHITE)
+	draw_set_transform(Vector2.ZERO, -rotation, Vector2.ONE)
+	if crit:
+		var gold = Color("F2B705")
+		var legs = [PackedVector2Array([Vector2(-7, -4), Vector2(7, -4)]), PackedVector2Array([Vector2(-3, -4), Vector2(-3, 7)]), PackedVector2Array([Vector2(3, -4), Vector2(3, 6), Vector2(5, 7)])]
+		for p in legs: draw_polyline(p, Color.BLACK, 5.0)
+		for p in legs: draw_polyline(p, gold, 2.5)
+		return
+	var ink = Color("1F2A6B")
+	var parts = []
+	match sym:
+		0: parts = [PackedVector2Array([Vector2(-6, 0), Vector2(6, 0)]), PackedVector2Array([Vector2(0, -6), Vector2(0, 6)])]
+		1: parts = [PackedVector2Array([Vector2(-5, -5), Vector2(5, 5)]), PackedVector2Array([Vector2(-5, 5), Vector2(5, -5)])]
+		2: parts = [PackedVector2Array([Vector2(5, -6), Vector2(-5, -6), Vector2(1, 0), Vector2(-5, 6), Vector2(5, 6)])]
+		3: parts = [PackedVector2Array([Vector2(3, -7), Vector2(1, -6), Vector2(0, -3), Vector2(0, 3), Vector2(-1, 6), Vector2(-3, 7)])]
+	for p in parts: draw_polyline(p, ink, 2.2)

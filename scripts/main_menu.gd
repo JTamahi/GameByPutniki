@@ -2,6 +2,7 @@ extends Control
 
 var settings_panel: Control
 var quit_panel: Control
+var modes_panel: Control
 
 func _ready():
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -40,11 +41,39 @@ func _build_menu():
 	var stats = UI.label("Рекорд: %d   Лучшая волна: %d   Символы: %d" % [Game.high_score, Game.best_wave, Game.credits], 18, UI.DIM)
 	stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(stats)
-	v.add_child(UI.button("ИГРАТЬ", func(): get_tree().change_scene_to_file("res://scenes/Game.tscn")))
+	v.add_child(UI.button("ИГРАТЬ", func(): _show_modes()))
 	v.add_child(UI.button("МАСТЕРСКАЯ ФОРМУЛ", func(): get_tree().change_scene_to_file("res://scenes/Workshop.tscn")))
 	v.add_child(UI.button("НАСТРОЙКИ", func(): _show_settings()))
 	v.add_child(UI.button("ОБ ИГРЕ", func(): get_tree().change_scene_to_file("res://scenes/About.tscn")))
 	v.add_child(UI.button("ВЫХОД", func(): _confirm_quit()))
+
+func _show_modes():
+	if modes_panel:
+		modes_panel.visible = true
+		return
+	modes_panel = Control.new()
+	modes_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(modes_panel)
+	var bg = ColorRect.new()
+	bg.color = UI.BG
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	modes_panel.add_child(bg)
+	var art = Control.new()
+	art.set_script(load("res://scripts/menu_bg.gd"))
+	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	modes_panel.add_child(art)
+	var cc = CenterContainer.new()
+	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	modes_panel.add_child(cc)
+	var v = VBoxContainer.new()
+	v.add_theme_constant_override("separation", 14)
+	cc.add_child(v)
+	v.add_child(UI.title("РЕЖИМ ИГРЫ", 40))
+	v.add_child(UI.button("УРОВЕНЬ 1", func(): get_tree().change_scene_to_file("res://scenes/Level1.tscn")))
+	v.add_child(UI.button("УРОВЕНЬ 2", func(): get_tree().change_scene_to_file("res://scenes/Level2.tscn")))
+	v.add_child(UI.button("УРОВЕНЬ 3", func(): get_tree().change_scene_to_file("res://scenes/Level3.tscn")))
+	v.add_child(UI.button("БЕСКОНЕЧНЫЙ РЕЖИМ", func(): get_tree().change_scene_to_file("res://scenes/Game.tscn")))
+	v.add_child(UI.button("НАЗАД", func(): modes_panel.visible = false))
 
 func _show_settings():
 	if settings_panel:

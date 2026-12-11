@@ -9,6 +9,9 @@ var cred_lbl: Label
 var time_lbl: Label
 var level_lbl: Label
 var banner_lbl: Label
+var boss_box: VBoxContainer
+var boss_name_lbl: Label
+var boss_bar: ProgressBar
 var level_panel: Control
 var pause_panel: Control
 var cards_root: HBoxContainer
@@ -44,6 +47,20 @@ func _build():
 	root.add_child(pb)
 	pb.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	pb.offset_left = -70; pb.offset_top = 12; pb.offset_right = -16
+
+	boss_box = VBoxContainer.new()
+	boss_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	boss_box.offset_top = 56; boss_box.offset_left = -240; boss_box.offset_right = 240
+	boss_box.add_theme_constant_override("separation", 4)
+	boss_box.visible = false
+	root.add_child(boss_box)
+	boss_name_lbl = UI.label("", 22, UI.RED)
+	boss_name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	boss_box.add_child(boss_name_lbl)
+	boss_bar = ProgressBar.new()
+	boss_bar.custom_minimum_size = Vector2(480, 16)
+	boss_bar.show_percentage = false
+	boss_box.add_child(boss_bar)
 
 	var bars = VBoxContainer.new()
 	bars.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
@@ -120,12 +137,15 @@ func _overlay() -> Control:
 
 func update_hud():
 	if not game: return
-	wave_lbl.text = "ВОЛНА %d" % game.wave
+	if game.mode == "level":
+		wave_lbl.text = "УРОВЕНЬ %d · ВОЛНА %d/%d" % [game.stage, game.wave, game.BOSS_WAVE]
+	else:
+		wave_lbl.text = "ВОЛНА %d" % game.wave
 	score_lbl.text = "СЧЁТ %d" % game.score
 	cred_lbl.text = "СИМВОЛЫ %d" % game.run_credits
 	var m = int(game.time) / 60; var s = int(game.time) % 60
 	time_lbl.text = "%02d:%02d" % [m, s]
-	level_lbl.text = "УРОВЕНЬ %d" % game.level
+	level_lbl.text = "РАНГ %d" % game.level
 	xp_bar.max_value = game.xp_next
 	xp_bar.value = game.xp
 
@@ -162,3 +182,19 @@ func hide_level_up():
 func show_pause(v: bool):
 	_pause_page(false)
 	pause_panel.visible = v
+
+func show_boss(n: String, hp, maxhp):
+	boss_name_lbl.text = n
+	boss_bar.max_value = maxhp
+	boss_bar.value = hp
+	var fill = boss_bar.get_theme_stylebox("fill").duplicate() as StyleBoxFlat
+	fill.bg_color = UI.RED
+	boss_bar.add_theme_stylebox_override("fill", fill)
+	boss_box.visible = true
+
+func set_boss_hp(hp, maxhp):
+	boss_bar.max_value = maxhp
+	boss_bar.value = maxf(hp, 0.0)
+
+func hide_boss():
+	boss_box.visible = false
