@@ -29,7 +29,7 @@ func _physics_process(delta):
 	if not Game.ARENA.grow(60).has_point(global_position): queue_free()
 
 func _on_area_entered(area):
-	if area.is_in_group("enemy") and area.has_method("take_damage"):
+	if (area.is_in_group("enemy") or area.is_in_group("cell")) and area.has_method("take_damage"):
 		var id = area.get_instance_id()
 		if hit_ids.has(id): return
 		hit_ids[id] = true

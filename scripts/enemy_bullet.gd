@@ -27,6 +27,10 @@ func _physics_process(delta):
 	if life <= 0 or not Game.ARENA.grow(40).has_point(global_position):
 		queue_free()
 		return
+	for c in get_tree().get_nodes_in_group("cell"):
+		if c.rect.has_point(global_position):
+			queue_free()
+			return
 	if player and is_instance_valid(player):
 		if global_position.distance_to(player.global_position) < 18.0:
 			player.take_damage(damage)
