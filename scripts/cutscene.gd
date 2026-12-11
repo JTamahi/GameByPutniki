@@ -151,6 +151,17 @@ func _draw() -> void:
 		"shatter": _art_shatter(art, lw)
 		"memory": _art_memory(art, lw)
 		"edge": _art_edge(art, lw)
+		"exam": _art_exam(art, lw)
+		"grid": _art_grid(art, lw)
+		"glitch": _art_glitch(art, lw)
+		"hives": _art_hives(art, lw)
+		"delta": _art_delta(art, lw)
+		"waves": _art_waves(art, lw)
+		"many_sides": _art_many_sides(art, lw)
+		"circle": _art_circle(art, lw)
+		"constants": _art_constants(art, lw)
+		"formula": _art_formula(art, lw)
+		"whole_page": _art_whole_page(art, lw)
 
 func _sym(pos: Vector2, ch: String, fs: int, col: Color) -> void:
 	var w: float = _font.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
@@ -220,3 +231,173 @@ func _art_edge(r: Rect2, lw: float) -> void:
 	var bc := r.position + Vector2(r.size.x * 0.82, r.size.y * 0.5)
 	_poly(bc, u * 0.28, 48, 0.0, Color(INK, 0.06), lw * 1.5)
 	_sym(bc + Vector2(0.0, -u * 0.38), "n → ∞", int(u * 0.12), GOLD)
+
+func _art_exam(r: Rect2, lw: float) -> void:
+	var u: float = minf(r.size.x, r.size.y)
+	var c := r.position + Vector2(r.size.x * 0.3, r.size.y * 0.5)
+	_poly(c, u * 0.26, 4, PI / 4.0, Color("#D9A400"), lw * 1.5)
+	var crack := PackedVector2Array([
+		c + Vector2(-u * 0.18, -u * 0.2),
+		c + Vector2(-u * 0.02, -u * 0.04),
+		c + Vector2(-u * 0.1, u * 0.08),
+		c + Vector2(u * 0.08, u * 0.22),
+	])
+	draw_polyline(crack, INK, lw, true)
+	var spots: Array[Vector2] = [Vector2(0.6, 0.28), Vector2(0.78, 0.5), Vector2(0.62, 0.74), Vector2(0.88, 0.72)]
+	var rots: Array[float] = [0.2, 0.5, 0.1, 0.4]
+	for i in 4:
+		var sc := r.position + Vector2(spots[i].x * r.size.x, spots[i].y * r.size.y)
+		_poly(sc, u * 0.09, 4, PI / 4.0 + rots[i], Color("#D9A400"), lw)
+
+func _art_grid(r: Rect2, lw: float) -> void:
+	var u: float = minf(r.size.x, r.size.y)
+	var col := Color(0.30, 0.52, 0.80, 0.35)
+	for i in 8:
+		var t: float = float(i) / 7.0
+		var top_x: float = r.position.x + t * r.size.x
+		var bot_x: float = lerpf(top_x, r.position.x + r.size.x * 0.72, 0.35)
+		draw_line(Vector2(top_x, r.position.y), Vector2(bot_x, r.end.y), col, lw)
+	for j in 5:
+		var ty: float = float(j) / 4.0
+		var y: float = r.position.y + ty * r.size.y
+		var sag: float = u * 0.05 * (1.0 - absf(ty - 0.5) * 2.0)
+		var pts := PackedVector2Array([
+			Vector2(r.position.x, y),
+			Vector2(r.get_center().x, y + sag),
+			Vector2(r.end.x, y),
+		])
+		draw_polyline(pts, col, lw, true)
+	var cell: float = r.size.x / 8.0
+	for k in 3:
+		var rc := Rect2(Vector2(r.position.x + cell * (2.0 + float(k) * 2.0), r.position.y + r.size.y * (0.3 + 0.15 * float(k))), Vector2(cell, cell))
+		draw_rect(rc, Color(RED, 0.22))
+		draw_rect(rc, Color(RED, 0.7), false, lw)
+	_poly(r.position + Vector2(r.size.x * 0.3, r.size.y * 0.62), u * 0.1, 3, 0.0, Color("#E8590C"), lw)
+	_poly(r.position + Vector2(r.size.x * 0.55, r.size.y * 0.4), u * 0.11, 4, PI / 4.0, Color("#D9A400"), lw)
+	_sym(r.position + Vector2(r.size.x * 0.12, r.size.y * 0.25), "x", int(u * 0.16), Color(INK, 0.55))
+
+func _art_glitch(r: Rect2, lw: float) -> void:
+	var u: float = minf(r.size.x, r.size.y)
+	var fx: float = r.position.x + r.size.x * 0.62
+	var seg: float = r.size.y / 24.0
+	var y: float = r.position.y
+	var i: int = 0
+	while y < r.end.y:
+		if i % 2 == 0:
+			draw_line(Vector2(fx, y), Vector2(fx, minf(y + seg, r.end.y)), Color(INK, 0.7), lw)
+		y += seg
+		i += 1
+	var ic := r.position + Vector2(r.size.x * 0.25, r.size.y * 0.5)
+	var fs: int = int(u * 0.3)
+	_sym(ic + Vector2(-4.0, -3.0), "i", fs, Color(RED, 0.55))
+	_sym(ic + Vector2(4.0, 3.0), "i", fs, Color(0.2, 0.5, 1.0, 0.55))
+	_sym(ic, "i", fs, INK)
+	draw_line(ic + Vector2(-u * 0.12, -u * 0.2), ic + Vector2(-u * 0.02, -u * 0.2), Color(RED, 0.6), lw)
+	draw_line(ic + Vector2(u * 0.04, u * 0.22), ic + Vector2(u * 0.14, u * 0.22), Color(0.2, 0.5, 1.0, 0.6), lw)
+	var hc := r.position + Vector2(r.size.x * 0.82, r.size.y * 0.52)
+	_poly(hc, u * 0.26, 6, 0.0, Color("#D62828"), lw * 1.5)
+	_sym(hc + Vector2(0.0, -u * 0.36), "φ", int(u * 0.14), GOLD)
+
+func _art_hives(r: Rect2, lw: float) -> void:
+	var u: float = minf(r.size.x, r.size.y)
+	var c := r.position + Vector2(r.size.x * 0.5, r.size.y * 0.5)
+	_poly(c, u * 0.28, 6, 0.0, Color("#D62828"), lw * 1.5)
+	var crack := PackedVector2Array([
+		c + Vector2(-u * 0.05, -u * 0.28),
+		c + Vector2(u * 0.06, -u * 0.1),
+		c + Vector2(-u * 0.07, u * 0.05),
+		c + Vector2(u * 0.04, u * 0.28),
+	])
+	draw_polyline(crack, INK, lw, true)
+	for i in 6:
+		var a: float = TAU * float(i) / 6.0 + 0.26
+		var off := Vector2(cos(a), sin(a)) * u * 0.46
+		_poly(c + off, u * 0.08, 6, a, Color("#D62828"), lw)
+
+func _art_delta(r: Rect2, lw: float) -> void:
+	var u: float = minf(r.size.x, r.size.y)
+	_sym(r.position + Vector2(r.size.x * 0.15, r.size.y * 0.5), "Δ", int(u * 0.4), INK)
+	var sides := [3, 4, 5, 6]
+	for i in sides.size():
+		var t: float = float(i) / float(sides.size())
+		var pos := Vector2(
+			r.position.x + r.size.x * (0.36 + t * 0.32),
+			r.position.y + r.size.y * 0.52
+		)
+		_poly(pos, u * (0.06 + t * 0.08), sides[i], 0.0, Color(INK, 0.12), lw)
+	var ghost := r.position + Vector2(r.size.x * 0.84, r.size.y * 0.52)
+	var pts := PackedVector2Array()
+	for i in 24:
+		var a: float = TAU * float(i) / 24.0
+		pts.append(ghost + Vector2(cos(a), sin(a)) * u * 0.15)
+	pts.append(pts[0])
+	draw_polyline(pts, Color(INK, 0.35), lw, true)
+	_sym(ghost + Vector2(0.0, -u * 0.26), "…", int(u * 0.16), Color(INK, 0.55))
+
+func _art_waves(r: Rect2, lw: float) -> void:
+	var u: float = minf(r.size.x, r.size.y)
+	var mid_y: float = r.position.y + r.size.y * 0.55
+	var sin_pts := PackedVector2Array()
+	var cos_pts := PackedVector2Array()
+	for i in 37:
+		var t: float = float(i) / 36.0
+		var x: float = r.position.x + t * r.size.x
+		var ph: float = t * TAU * 2.0
+		sin_pts.append(Vector2(x, mid_y + sin(ph) * u * 0.12))
+		cos_pts.append(Vector2(x, mid_y + cos(ph) * u * 0.12))
+	draw_polyline(sin_pts, Color("#2B5CC4"), lw * 1.5, true)
+	draw_polyline(cos_pts, Color("#3E9C5C"), lw * 1.5, true)
+	_sym(r.position + Vector2(r.size.x * 0.5, mid_y - u * 0.28), "π", int(u * 0.28), INK)
+	_sym(r.get_center() + Vector2(0.0, -r.size.y * 0.3), "e … i … 1 … 0", int(u * 0.14), Color(INK, 0.5))
+
+func _art_many_sides(r: Rect2, lw: float) -> void:
+	var u: float = minf(r.size.x, r.size.y)
+	var c := r.position + Vector2(r.size.x * 0.5, r.size.y * 0.55)
+	for g in 2:
+		_poly(c, u * (0.26 + float(g) * 0.05), 30, 0.35 + float(g) * 0.4, Color(INK, 0.05), lw)
+	_poly(c, u * 0.32, 30, 0.0, Color(INK, 0.12), lw * 1.5)
+	_sym(c + Vector2(0.0, -u * 0.44), "…", int(u * 0.2), Color(INK, 0.55))
+
+func _art_circle(r: Rect2, lw: float) -> void:
+	var u: float = minf(r.size.x, r.size.y)
+	var c := r.position + Vector2(r.size.x * 0.5, r.size.y * 0.5)
+	_poly(c, u * 0.34, 12, 0.0, Color(INK, 0.1), lw)
+	draw_arc(c, u * 0.3, 0.0, TAU, 64, GOLD, lw * 2.0, true)
+	_sym(c, "π", int(u * 0.22), INK)
+
+func _art_constants(r: Rect2, lw: float) -> void:
+	var u: float = minf(r.size.x, r.size.y)
+	var c := r.position + Vector2(r.size.x * 0.5, r.size.y * 0.5)
+	var rad: float = u * 0.28
+	var syms := ["e", "i", "π", "1", "0"]
+	draw_arc(c, rad, 0.0, TAU, 64, Color(GOLD, 0.45), lw, true)
+	for i in 5:
+		var a: float = -PI / 2.0 + TAU * float(i) / 5.0
+		var p: Vector2 = c + Vector2(cos(a), sin(a)) * rad
+		draw_line(c, p, Color(GOLD, 0.25), lw)
+		_sym(p, syms[i], int(u * 0.14), INK)
+	draw_circle(c, u * 0.035, GOLD)
+
+func _art_formula(r: Rect2, lw: float) -> void:
+	var u: float = minf(r.size.x, r.size.y)
+	var c := r.position + Vector2(r.size.x * 0.5, r.size.y * 0.5)
+	draw_arc(c, u * 0.34, 0.0, TAU, 64, Color(GOLD, 0.3), lw * 1.5, true)
+	var fs: int = int(u * 0.14)
+	var sup_fs: int = int(fs * 0.62)
+	var w_e: float = _font.get_string_size("e", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var w_sup: float = _font.get_string_size("(iπ)", HORIZONTAL_ALIGNMENT_LEFT, -1, sup_fs).x
+	var w_rest: float = _font.get_string_size(" + 1 = 0", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var total: float = w_e + w_sup + w_rest
+	var x: float = c.x - total * 0.5
+	var base_y: float = c.y + fs * 0.35
+	draw_string(_font, Vector2(x, base_y), "e", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, GOLD)
+	draw_string(_font, Vector2(x + w_e, base_y - fs * 0.4), "(iπ)", HORIZONTAL_ALIGNMENT_LEFT, -1, sup_fs, GOLD)
+	draw_string(_font, Vector2(x + w_e + w_sup, base_y), " + 1 = 0", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, GOLD)
+
+func _art_whole_page(r: Rect2, lw: float) -> void:
+	var u: float = minf(r.size.x, r.size.y)
+	var mid_y: float = r.position.y + r.size.y * 0.5
+	draw_line(Vector2(r.position.x, mid_y), Vector2(r.end.x, mid_y), GOLD, lw * 2.0, true)
+	var c := Vector2(r.get_center().x, mid_y)
+	draw_arc(c, u * 0.12, 0.0, TAU, 48, GOLD, lw * 1.5, true)
+	draw_circle(c, u * 0.03, GOLD)
