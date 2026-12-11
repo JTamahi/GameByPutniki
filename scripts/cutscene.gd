@@ -18,6 +18,12 @@ var _skip: Button
 var _last_next: int = -1000
 
 func _ready() -> void:
+	if Game.pending_cutscene.has("story_key"):
+		story_key = Game.pending_cutscene["story_key"]
+	if Game.pending_cutscene.has("next_scene"):
+		next_scene = Game.pending_cutscene["next_scene"]
+	Game.pending_cutscene = {}
+
 	_font = ThemeDB.fallback_font
 	_panels = Story.PANELS.get(story_key, [])
 	if _panels.is_empty():

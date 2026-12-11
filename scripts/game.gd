@@ -324,7 +324,8 @@ func apply_upgrade(id: String):
 	if hud: hud.hide_level_up()
 
 func _wave_complete():
-	if stage_done: return
+	if stage_done:
+		return
 	if mode == "level" and wave >= BOSS_WAVE:
 		stage_done = true
 		Sfx.play("win", 0.9)
@@ -334,7 +335,7 @@ func _wave_complete():
 		else:
 			score += 200
 			if hud: hud.banner("УРОВЕНЬ %d ПРОЙДЕН" % stage)
-		get_tree().create_timer(4.0).timeout.connect(_finish_run)
+		get_tree().create_timer(4.0).timeout.connect(_advance_story)
 		return
 	if hud: hud.banner("Волна %d пройдена" % wave)
 	between_waves = 2.5
@@ -348,6 +349,26 @@ func _finish_run():
 	get_tree().paused = false
 	Game.record_run(score, wave, run_credits, true, scene_file_path)
 	get_tree().change_scene_to_file("res://scenes/GameOver.tscn")
+	
+func _advance_story():
+	if not running:
+		return
+	running = false
+	get_tree().paused = false
+
+	if stage < MAX_STAGE:
+		var key: String = "after_level%d" % stage
+		Game.pending_cutscene = {
+			"story_key": key,
+			"next_scene": "res://scenes/Level%d.tscn" % (stage + 1)
+		}
+		get_tree().change_scene_to_file("res://scenes/Cutscene.tscn")
+	else:
+		Game.pending_cutscene = {
+			"story_key": "finale",
+			"next_scene": "res://scenes/GameOver.tscn"
+		}
+		get_tree().change_scene_to_file("res://scenes/Cutscene.tscn")
 
 func add_bullet(b):
 	bullets_root.add_child(b)

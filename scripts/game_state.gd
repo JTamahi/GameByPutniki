@@ -15,6 +15,7 @@ var settings := {"music_vol":0.7, "sfx_vol":0.8, "shake":true, "difficulty":1}
 var last_run := {}
 var stage := 1
 var carry := {}
+var pending_cutscene := {}
 
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS

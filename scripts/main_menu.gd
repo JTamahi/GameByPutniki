@@ -54,26 +54,78 @@ func _show_modes():
 	modes_panel = Control.new()
 	modes_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(modes_panel)
+
 	var bg = ColorRect.new()
 	bg.color = UI.BG
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	modes_panel.add_child(bg)
+
 	var art = Control.new()
 	art.set_script(load("res://scripts/menu_bg.gd"))
 	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	modes_panel.add_child(art)
+
 	var cc = CenterContainer.new()
 	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	modes_panel.add_child(cc)
+
 	var v = VBoxContainer.new()
 	v.add_theme_constant_override("separation", 14)
 	cc.add_child(v)
+
 	v.add_child(UI.title("РЕЖИМ ИГРЫ", 40))
-	v.add_child(UI.button("УРОВЕНЬ 1", func(): get_tree().change_scene_to_file("res://scenes/Level1.tscn")))
-	v.add_child(UI.button("УРОВЕНЬ 2", func(): get_tree().change_scene_to_file("res://scenes/Level2.tscn")))
-	v.add_child(UI.button("УРОВЕНЬ 3", func(): get_tree().change_scene_to_file("res://scenes/Level3.tscn")))
-	v.add_child(UI.button("БЕСКОНЕЧНЫЙ РЕЖИМ", func(): get_tree().change_scene_to_file("res://scenes/Game.tscn")))
+	v.add_child(UI.button("СЮЖЕТНЫЙ РЕЖИМ", func(): _show_story_levels()))
+	v.add_child(UI.button("БЕСКОНЕЧНЫЙ РЕЖИМ", func():
+		get_tree().change_scene_to_file("res://scenes/Game.tscn")))
 	v.add_child(UI.button("НАЗАД", func(): modes_panel.visible = false))
+	
+func _show_story_levels():
+	# Закрываем панель режимов, чтобы не плодить окна
+	modes_panel.visible = false
+
+	var panel = Control.new()
+	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(panel)
+
+	var bg = ColorRect.new()
+	bg.color = UI.BG
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	panel.add_child(bg)
+
+	var art = Control.new()
+	art.set_script(load("res://scripts/menu_bg.gd"))
+	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	panel.add_child(art)
+
+	var cc = CenterContainer.new()
+	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	panel.add_child(cc)
+
+	var v = VBoxContainer.new()
+	v.add_theme_constant_override("separation", 14)
+	cc.add_child(v)
+
+	v.add_child(UI.title("СЮЖЕТНЫЙ РЕЖИМ", 40))
+	v.add_child(UI.button("УРОВЕНЬ 1", func(): _start_story_level(1)))
+	v.add_child(UI.button("УРОВЕНЬ 2", func(): _start_story_level(2)))
+	v.add_child(UI.button("УРОВЕНЬ 3", func(): _start_story_level(3)))
+	v.add_child(UI.button("НАЗАД", func(): panel.queue_free(); _show_modes()))
+
+func _start_story_level(level: int):
+	var key: String = ""
+	if level == 1:
+		key = "prologue"
+	elif level == 2:
+		key = "after_level1"
+	elif level == 3:
+		key = "after_level2"
+	else:
+		return
+	Game.pending_cutscene = {
+		"story_key": key,
+		"next_scene": "res://scenes/Level%d.tscn" % level
+	}
+	get_tree().change_scene_to_file("res://scenes/Cutscene.tscn")
 
 func _show_settings():
 	if settings_panel:
