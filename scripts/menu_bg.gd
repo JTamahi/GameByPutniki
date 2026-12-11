@@ -23,14 +23,15 @@ func _process(_d):
 	queue_redraw()
 
 func _draw():
-	var step := 40.0
+	var step := size.y / 18.0
+	var lw := maxf(2.0, size.y / 300.0)
 	var x := 0.0
-	while x <= size.x:
-		draw_line(Vector2(x, 0), Vector2(x, size.y), GRID, 1.0)
+	while x <= size.x + 1.0:
+		draw_line(Vector2(x, 0), Vector2(x, size.y), GRID, lw)
 		x += step
 	var y := 0.0
-	while y <= size.y:
-		draw_line(Vector2(0, y), Vector2(size.x, y), GRID, 1.0)
+	while y <= size.y + 1.0:
+		draw_line(Vector2(0, y), Vector2(size.x, y), GRID, lw)
 		y += step
 	var f = ThemeDB.fallback_font
 	var now = Time.get_ticks_msec() / 1000.0
