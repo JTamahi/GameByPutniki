@@ -45,6 +45,7 @@ var dash_dir := Vector2.RIGHT
 var dashes := 0
 var volley := 0
 var helpers: Array = []
+var spawn_cd := randf_range(2.0, 5.0)
 const PHASE_NAMES := ["Треугольник", "Квадрат", "Пятиугольник", "Шестиугольник", "Семиугольник"]
 var phase := 0
 var trans := 0.0
@@ -113,6 +114,12 @@ func _physics_process(delta):
 	if contact_cd > 0:
 		contact_cd -= delta
 	if player and is_instance_valid(player):
+		if kind == "pentagon":
+			spawn_cd -= delta
+			if spawn_cd <= 0.0:
+				spawn_cd = randf_range(4.0, 7.0)
+				if player.game and player.game._count_kind("tri_pink") < 25:
+					player.game.spawn_helper("tri_pink", global_position)
 		var d = player.global_position - global_position
 		var dist = d.length()
 		var target_ang = d.angle()

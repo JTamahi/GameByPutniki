@@ -4,8 +4,8 @@ const BOSS_WAVE := 2
 const MAX_STAGE := 3
 const LEVEL_BOSSES = ["boss_square", "boss_golden", "boss_limit"]
 const LEVEL_NAMES = ["Контрольная клетка", "Золотое сечение", "Предел"]
-const ENDLESS_BOSSES = ["boss_triangle", "boss_square", "boss_pentagon", "boss_golden"]
-const ENDLESS_NAMES = ["Треугольник", "Контрольная клетка", "Пятиугольник", "Золотое сечение"]
+const ENDLESS_BOSSES = ["boss_triangle", "boss_square", "boss_pentagon", "boss_golden", "boss_limit"]
+const ENDLESS_NAMES = ["Треугольник", "Контрольная клетка", "Пятиугольник", "Золотое сечение", "Предел"]
 
 @export_enum("endless", "level") var mode := "endless"
 @export var stage_id := 1
@@ -245,7 +245,7 @@ func _on_enemy_killed(enemy, expc, cred):
 	alive_enemies -= 1
 	kills += 1
 	score += 10 * expc
-	if enemy.kind == "boss":
+	if enemy.is_boss:
 		score += 200
 		if hud: hud.hide_boss()
 	var pk = pickup_scene.instantiate()
@@ -254,13 +254,19 @@ func _on_enemy_killed(enemy, expc, cred):
 	pk.value = expc
 	pickups_root.add_child(pk)
 	_explode(enemy.global_position, enemy.color, enemy.radius)
-	shake(14.0 if enemy.kind == "boss" else 2.0)
-	if enemy.kind == "boss_square":
-		alive_enemies += 4
-		_spawn_square_children.call_deferred(enemy.global_position)
-	if enemy.kind == "boss_golden":
+	shake(14.0 if enemy.is_boss else 2.0)
+	if enemy.kind == "pentagon":
+		alive_enemies += 3
+		_split_pentagon.call_deferred(enemy.global_position)
+	elif enemy.kind == "boss_golden":
 		alive_enemies += 6
-		_spawn_golden_children.call_deferred(enemy.global_position)
+		_spawn_ring.call_deferred("hexagon", 6, enemy.global_position, 50.0)
+	elif enemy.kind == "boss_square":
+		alive_enemies += 4
+		_spawn_ring.call_deferred("square", 4, enemy.global_position, 40.0)
+	elif enemy.kind == "boss_pentagon":
+		alive_enemies += 5
+		_spawn_ring.call_deferred("pentagon", 5, enemy.global_position, 70.0)
 
 func _split_pentagon(pos: Vector2):
 	var a0 = rng.randf() * TAU
@@ -437,7 +443,7 @@ func _is_boss_wave(n: int) -> bool:
 
 func _boss_index() -> int:
 	if mode == "level": return clampi(stage - 1, 0, 2)
-	return (int(wave / float(BOSS_WAVE)) - 1) % 4
+	return (int(wave / float(BOSS_WAVE)) - 1) % 5
 
 func _boss_kind() -> String:
 	return LEVEL_BOSSES[_boss_index()] if mode == "level" else ENDLESS_BOSSES[_boss_index()]
@@ -454,17 +460,6 @@ func spawn_helper(kind: String, pos: Vector2):
 	e.killed.connect(_on_enemy_killed)
 	alive_enemies += 1
 	return e
-
-func _spawn_golden_children(pos: Vector2):
-	var a0 = rng.randf() * TAU
-	for i in 6:
-		var e = enemy_scene.instantiate()
-		e.position = pos + Vector2.from_angle(a0 + TAU * i / 6.0) * 50.0
-		e.player = player
-		enemies_root.add_child(e)
-		e.setup("hexagon", _hp_wave(), diff)
-		e.shoot_cd = 1.5 + 0.35 * i
-		e.killed.connect(_on_enemy_killed)
 
 func spawn_cells(n: int):
 	if not player or not is_instance_valid(player): return
@@ -499,17 +494,13 @@ func spawn_cells(n: int):
 		bullets_root.add_child(cell)
 		made += 1
 
-func _spawn_square_children(pos: Vector2):
+func _spawn_ring(kind: String, n: int, pos: Vector2, dist: float):
 	var a0 = rng.randf() * TAU
-	for i in 4:
+	for i in n:
 		var e = enemy_scene.instantiate()
-		e.position = pos + Vector2.from_angle(a0 + TAU * i / 4.0) * 40.0
+		e.position = pos + Vector2.from_angle(a0 + TAU * float(i) / float(n)) * dist
 		e.player = player
 		enemies_root.add_child(e)
-		e.setup("square", _hp_wave(), diff)
-		e.radius = 26.0
-		e.col.shape.radius = 26.0
-		e.hp = 40.0 * diff
-		e.max_hp = e.hp
-		e._build_shape()
+		e.setup(kind, _hp_wave(), diff)
+		if kind == "hexagon": e.shoot_cd = 1.5 + 0.35 * i
 		e.killed.connect(_on_enemy_killed)
