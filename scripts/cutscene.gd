@@ -152,6 +152,9 @@ func _draw() -> void:
 		return
 	var art := Rect2(Vector2(cell * 1.2, cell * 1.8), Vector2(size.x - cell * 2.4, size.y * 0.60))
 	match _panels[_index].get("art", ""):
+		"boss_cell": _art_boss_cell(art, lw)
+		"boss_golden": _art_boss_golden(art, lw)
+		"boss_limit": _art_boss_limit(art, lw)
 		"unity": _art_unity(art, lw)
 		"zero": _art_zero(art, lw)
 		"shatter": _art_shatter(art, lw)
@@ -407,3 +410,40 @@ func _art_whole_page(r: Rect2, lw: float) -> void:
 	var c := Vector2(r.get_center().x, mid_y)
 	draw_arc(c, u * 0.12, 0.0, TAU, 48, GOLD, lw * 1.5, true)
 	draw_circle(c, u * 0.03, GOLD)
+
+func _art_boss_cell(r: Rect2, lw: float) -> void:
+	var u: float = minf(r.size.x, r.size.y)
+	var c: Vector2 = r.get_center()
+	var cell: float = u * 0.2
+	for dx in [-1, 0, 1]:
+		for dy in [-1, 0, 1]:
+			var rc := Rect2(c + Vector2(dx * cell, dy * cell) - Vector2(cell * 0.5, cell * 0.5), Vector2(cell, cell))
+			var is_center: bool = dx == 0 and dy == 0
+			if is_center:
+				draw_rect(rc, Color(0.9, 0.1, 0.1, 0.25))
+			draw_rect(rc, Color(0.85, 0.1, 0.1, 0.9), false, lw * 1.2)
+	_sym(c, "π", int(cell * 0.7), INK)
+	_sym(c + Vector2(0.0, -cell * 2.0), "экзамен", int(u * 0.1), Color(INK, 0.55))
+
+func _art_boss_golden(r: Rect2, lw: float) -> void:
+	var u: float = minf(r.size.x, r.size.y)
+	var c: Vector2 = r.get_center()
+	_poly(c, u * 0.3, 6, 0.0, Color("#D62828"), lw * 1.5)
+	var pts := PackedVector2Array()
+	var n := 60
+	for i in n:
+		var t: float = float(i) / float(n - 1)
+		var ang: float = t * TAU * 3.0
+		var rad: float = u * 0.28 * (1.0 - t * 0.9)
+		pts.append(c + Vector2(cos(ang), sin(ang)) * rad)
+	draw_polyline(pts, GOLD, lw * 1.8, true)
+	_sym(c + Vector2(0.0, -u * 0.42), "φ", int(u * 0.12), GOLD)
+
+func _art_boss_limit(r: Rect2, lw: float) -> void:
+	var u: float = minf(r.size.x, r.size.y)
+	var c: Vector2 = r.get_center()
+	for g in 3:
+		_poly(c, u * (0.32 - float(g) * 0.04), 24 + g * 8, float(g) * 0.15, Color(INK, 0.06 + float(g) * 0.03), lw)
+	draw_arc(c, u * 0.34, 0.0, TAU, 64, Color(GOLD, 0.55), lw * 1.6, true)
+	_sym(c, "π", int(u * 0.18), INK)
+	_sym(c + Vector2(0.0, -u * 0.42), "n → ∞", int(u * 0.1), GOLD)
