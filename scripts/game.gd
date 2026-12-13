@@ -284,7 +284,8 @@ func _on_enemy_killed(enemy, expc, cred):
 	pk.value = expc
 	pickups_root.add_child(pk)
 	_explode(enemy.global_position, enemy.color, enemy.radius)
-	shake(14.0 if enemy.is_boss else 2.0)
+	if enemy.is_boss:
+		shake(14.0)
 	if enemy.kind == "pentagon":
 		alive_enemies += 3
 		_split_pentagon.call_deferred(enemy.global_position)
@@ -305,8 +306,9 @@ func _split_pentagon(pos: Vector2):
 		e.position = pos + Vector2.from_angle(a0 + TAU * i / 3.0) * 24.0
 		e.player = player
 		enemies_root.add_child(e)
-		e.setup("tri_pink", _hp_wave(), diff)
+		e.setup("tri_pink", _hp_wave(), diff, 0.25)
 		e.killed.connect(_on_enemy_killed)
+		
 
 func collect_core(v: int):
 	xp += v
@@ -514,7 +516,7 @@ func spawn_helper(kind: String, pos: Vector2):
 	e.position = pos
 	e.player = player
 	enemies_root.add_child(e)
-	e.setup(kind, _hp_wave(), diff)
+	e.setup(kind, _hp_wave(), diff, 0.25)
 	e.killed.connect(_on_enemy_killed)
 	alive_enemies += 1
 	return e
@@ -559,6 +561,6 @@ func _spawn_ring(kind: String, n: int, pos: Vector2, dist: float):
 		e.position = pos + Vector2.from_angle(a0 + TAU * float(i) / float(n)) * dist
 		e.player = player
 		enemies_root.add_child(e)
-		e.setup(kind, _hp_wave(), diff)
+		e.setup(kind, _hp_wave(), diff, 0.25)
 		if kind == "hexagon": e.shoot_cd = 1.5 + 0.35 * i
 		e.killed.connect(_on_enemy_killed)

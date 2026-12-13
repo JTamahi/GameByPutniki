@@ -3,6 +3,7 @@ extends Control
 var settings_panel: Control
 var quit_panel: Control
 var modes_panel: Control
+var story_panel: Control
 
 func _ready():
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -42,7 +43,7 @@ func _build_menu():
 	var stats = UI.label("Рекорд: %d   Лучшая волна: %d   Символы: %d" % [Game.high_score, Game.best_wave, Game.credits], 18, UI.DIM)
 	stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(stats)
-	v.add_child(UI.primary_button("ИГРАТЬ", func(): _show_modes()))
+	v.add_child(UI.primary_button("ИГРАТЬ", func(): UI.flip(func(): return modes_panel, true, _show_modes)))
 	v.add_child(UI.button("МАСТЕРСКАЯ ФОРМУЛ", func(): get_tree().change_scene_to_file("res://scenes/Workshop.tscn")))
 	v.add_child(UI.button("НАСТРОЙКИ", func(): _show_settings()))
 	v.add_child(UI.button("ОБ ИГРЕ", func(): get_tree().change_scene_to_file("res://scenes/About.tscn")))
@@ -86,10 +87,10 @@ func _show_modes():
 	row.add_theme_constant_override("separation", 20)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_child(row)
-	row.add_child(UI.card("СЮЖЕТНЫЙ РЕЖИМ", "Три главы с историей π и боссом в конце каждой. Пройдите их все, чтобы дойти до Предела.\n\nУлучшения Мастерской символов здесь не действуют.", UI.CYAN, func(): _show_story_levels(), Vector2(370, 240)))
+	row.add_child(UI.card("СЮЖЕТНЫЙ РЕЖИМ", "Три главы с историей π и боссом в конце каждой. Пройдите их все, чтобы дойти до Предела.\n\nУлучшения Мастерской символов здесь не действуют.", UI.CYAN, func(): UI.crumple_flip(func(): return modes_panel, true, _open_story_under, _hide_modes), Vector2(370, 240)))
 	row.add_child(UI.card("БЕСКОНЕЧНЫЙ РЕЖИМ", "Волны без конца, босс каждые 10 волн. Враги крепчают, нужно продержаться как можно дольше.\n\nРекорд: %d" % Game.high_score, UI.MAGENTA, func():
 		get_tree().change_scene_to_file("res://scenes/Game.tscn"), Vector2(370, 220)))
-	var back = UI.button("НАЗАД", func(): modes_panel.visible = false)
+	var back = UI.button("НАЗАД", func(): UI.flip(func(): return modes_panel, false, Callable(), _hide_modes))
 	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(back)
 	
@@ -97,7 +98,10 @@ func _show_story_levels():
 	# Закрываем панель режимов, чтобы не плодить окна
 	modes_panel.visible = false
 
+	if is_instance_valid(story_panel):
+		story_panel.queue_free()
 	var panel = Control.new()
+	story_panel = panel
 	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(panel)
 
@@ -137,9 +141,23 @@ func _show_story_levels():
 		var n = i + 1
 		var ch = chapters[i]
 		row.add_child(UI.card(ch[0], ch[1], ch[2], func(): _start_story_level(n), Vector2(340, 260)))
-	var back = UI.button("НАЗАД", func(): panel.queue_free(); _show_modes())
+	var back = UI.button("НАЗАД", func(): UI.crumple_flip(func(): return modes_panel, false, _prep_story_back, _close_story.bind(panel)))
 	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(back)
+
+func _hide_modes():
+	modes_panel.visible = false
+
+func _prep_story_back():
+	modes_panel.visible = true
+
+func _close_story(panel: Control):
+	panel.visible = false
+	modes_panel.visible = true
+
+func _open_story_under():
+	_show_story_levels()
+	modes_panel.visible = true
 
 func _start_story_level(level: int):
 	var key: String = ""

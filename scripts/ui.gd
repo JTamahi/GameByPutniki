@@ -15,6 +15,7 @@ var theme: Theme
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	theme = _build_theme()
+	_warmup.call_deferred()
 
 func ca(c: Color, a: float) -> Color:
 	return Color(c.r, c.g, c.b, a)
@@ -484,3 +485,445 @@ void fragment() {
 """
 	_crumple_shader = s
 	return s
+
+var _flipping := false
+var _flip_shader: Shader
+
+func _calm(n: Node) -> void:
+	if n is Button and n.material is ShaderMaterial:
+		(n.material as ShaderMaterial).set_shader_parameter("fade", 0.0)
+		n.scale = Vector2.ONE
+		n.rotation = 0.0
+		for ch in n.get_children():
+			for d in ch.get_children():
+				if d is TextureRect:
+					d.modulate.a = 0.0
+	for c in n.get_children():
+		_calm(c)
+
+func _get_flip_shader() -> Shader:
+	if _flip_shader:
+		return _flip_shader
+	var s := Shader.new()
+	s.code = """
+shader_type canvas_item;
+uniform sampler2D leaf_tex : filter_linear;
+uniform vec2 size = vec2(1280.0, 720.0);
+uniform float c = -200.0;
+uniform float r = 55.0;
+uniform float phi = 0.16;
+uniform float flip = 1.0;
+const float PIV = 3.14159265;
+
+bool inside(vec2 q) {
+	return q.x >= 0.0 && q.x <= size.x && q.y >= 0.0 && q.y <= size.y;
+}
+
+vec2 to_uv(vec2 q) {
+	vec2 uv = q / size;
+	if (flip > 0.5) {
+		uv.x = 1.0 - uv.x;
+	}
+	return uv;
+}
+
+vec3 grid_paper(vec2 src) {
+	float st = size.y / 18.0;
+	vec2 g = abs(fract(src / st + 0.5) - 0.5) * st;
+	float ln = 1.0 - smoothstep(1.0, 1.5, min(g.x, g.y));
+	return mix(vec3(0.969, 0.965, 0.941), vec3(0.45, 0.65, 0.9), ln * 0.3);
+}
+
+void fragment() {
+	vec2 pos = UV * size;
+	if (flip > 0.5) {
+		pos.x = size.x - pos.x;
+	}
+	vec2 n = vec2(cos(phi), sin(phi));
+	float d = dot(pos, n) + 7.0 * sin(pos.y * 0.018 + c * 0.015);
+	vec3 paper = vec3(0.97, 0.96, 0.92);
+	vec4 res = vec4(0.0);
+	if (d < c) {
+		float ds = c + PIV * r + (c - d);
+		vec2 q = pos + n * (ds - d);
+		if (inside(q)) {
+			vec3 t = texture(leaf_tex, to_uv(q)).rgb;
+			vec3 gp = grid_paper(vec2(flip > 0.5 ? size.x - q.x : q.x, q.y));
+			res = vec4(mix(gp, t, 0.10) * 0.98, 1.0);
+		} else {
+			res = vec4(texture(leaf_tex, to_uv(pos)).rgb, 1.0);
+		}
+	} else if (d < c + r) {
+		float th = asin(clamp((d - c) / r, 0.0, 1.0));
+		vec2 q3 = pos + n * (c + r * (PIV - th) - d);
+		vec2 q2 = pos + n * (c + r * th - d);
+		if (inside(q3)) {
+			vec3 t = texture(leaf_tex, to_uv(q3)).rgb;
+			float a = (th - 1.0) / 0.35;
+			vec3 gp = grid_paper(vec2(flip > 0.5 ? size.x - q3.x : q3.x, q3.y));
+			vec3 col = mix(gp, t, 0.10) * (1.0 - 0.14 * sin(th)) + exp(-a * a) * 0.07;
+			res = vec4(col, 1.0);
+		} else if (inside(q2)) {
+			vec3 t = texture(leaf_tex, to_uv(q2)).rgb;
+			res = vec4(t * (1.0 - 0.22 * sin(th)), 1.0);
+		}
+	} else {
+		float k = clamp(1.0 - (d - c - r) / 45.0, 0.0, 1.0);
+		res = vec4(0.0, 0.0, 0.0, 0.22 * k * k);
+	}
+	COLOR = res;
+}
+"""
+	_flip_shader = s
+	return s
+
+func _set_layer(n: Node, layer: int) -> void:
+	if n is CanvasItem:
+		(n as CanvasItem).visibility_layer = layer
+	for ch in n.get_children():
+		_set_layer(ch, layer)
+
+func _make_sub(vp: Viewport, vsize: Vector2) -> SubViewport:
+	var sub := SubViewport.new()
+	sub.size = Vector2i(vsize)
+	sub.world_2d = vp.world_2d
+	sub.transparent_bg = false
+	sub.disable_3d = true
+	sub.canvas_cull_mask = 2
+	sub.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(sub)
+	return sub
+
+func flip(getter: Callable, forward := true, before := Callable(), after := Callable()) -> void:
+	if _flipping:
+		return
+	_flipping = true
+	_calm(get_tree().root)
+	if before.is_valid():
+		before.call()
+	var x: Control = getter.call()
+	var vp := get_viewport()
+	var vsize := vp.get_visible_rect().size
+	var anc: Array = []
+	var a := x.get_parent()
+	while a:
+		if a is CanvasItem:
+			(a as CanvasItem).visibility_layer = 3
+			anc.append(a)
+		a = a.get_parent()
+	_set_layer(x, 2 if forward else 3)
+	vp.canvas_cull_mask = 1
+	var sub := _make_sub(vp, vsize)
+	var layer := CanvasLayer.new()
+	layer.layer = 100
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	get_tree().root.add_child(layer)
+	var rect := ColorRect.new()
+	rect.mouse_filter = Control.MOUSE_FILTER_STOP
+	layer.add_child(rect)
+	rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var phi := -0.3 if forward else 0.3
+	var radius := 55.0
+	var axis := Vector2(cos(phi), sin(phi))
+	var dots := [0.0, vsize.x * axis.x, vsize.y * axis.y, vsize.x * axis.x + vsize.y * axis.y]
+	var c_far: float = dots.max() + 14.0
+	var c_gone: float = dots.min() - (radius + 60.0)
+	var mat := ShaderMaterial.new()
+	mat.shader = _get_flip_shader()
+	mat.set_shader_parameter("leaf_tex", sub.get_texture())
+	mat.set_shader_parameter("size", vsize)
+	mat.set_shader_parameter("r", radius)
+	mat.set_shader_parameter("phi", phi)
+	mat.set_shader_parameter("flip", 1.0)
+	var from := c_gone if forward else c_far
+	var to := c_far if forward else c_gone
+	mat.set_shader_parameter("c", c_gone if forward else -10000.0)
+	rect.material = mat
+	if not forward:
+		await RenderingServer.frame_post_draw
+		_set_layer(x, 2)
+		mat.set_shader_parameter("c", c_far)
+	var tw := layer.create_tween()
+	tw.tween_method(func(v: float): mat.set_shader_parameter("c", v), from, to, 0.7).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_callback(func():
+		if is_instance_valid(x):
+			_set_layer(x, 1)
+		for n in anc:
+			if is_instance_valid(n):
+				n.visibility_layer = 1
+		vp.canvas_cull_mask = 4294967295
+		if after.is_valid():
+			after.call()
+		sub.queue_free()
+		layer.queue_free()
+		_flipping = false)
+
+var _cf_shader: Shader
+var _crumple_seed := Vector2(3.0, 7.0)
+
+func _get_cf_shader() -> Shader:
+	if _cf_shader:
+		return _cf_shader
+	var s := Shader.new()
+	s.code = """
+shader_type canvas_item;
+uniform sampler2D leaf_tex : filter_linear;
+uniform vec2 size = vec2(1280.0, 720.0);
+uniform float p = 0.0;
+uniform vec2 target = vec2(1500.0, -200.0);
+uniform int nf = 7;
+uniform vec2 fa[16];
+uniform vec2 fn[16];
+uniform float fstep = 0.07;
+uniform float fdur = 0.22;
+uniform float fly0 = 0.68;
+
+vec4 sheet(vec2 u) {
+	vec2 hs = size * 0.5;
+	float cps[16];
+	float psis[16];
+	for (int j = 0; j < 16; j++) {
+		float ps = 3.14159265 * smoothstep(float(j) * fstep, float(j) * fstep + fdur, p);
+		psis[j] = ps;
+		cps[j] = cos(ps);
+	}
+	vec2 spos[24];
+	int sk[24];
+	int smask[24];
+	float scr[24];
+	int top = 1;
+	spos[0] = u;
+	sk[0] = nf - 1;
+	smask[0] = 0;
+	scr[0] = 0.0;
+	float best_z = -1.0;
+	vec3 best_col = vec3(0.0);
+	for (int it = 0; it < 600; it++) {
+		if (top <= 0) {
+			break;
+		}
+		top--;
+		vec2 pos = spos[top];
+		int k = sk[top];
+		int mask = smask[top];
+		float cr = scr[top];
+		if (abs(pos.x) > hs.x + 0.5 || abs(pos.y) > hs.y + 0.5) {
+			continue;
+		}
+		if (k < 0) {
+			float z = 0.0;
+			float facing = 1.0;
+			float sh = 1.0;
+			for (int j = 0; j < 16; j++) {
+				if (j >= nf) {
+					break;
+				}
+				bool b = ((mask >> j) & 1) == 1;
+				bool flipped = cps[j] < 0.0;
+				if (b) {
+					z = flipped ? 0.5 + 0.5 * (1.0 - z) : 0.5 + 0.5 * z;
+					if (flipped) {
+						facing = -facing;
+					}
+					sh *= 0.78 + 0.22 * abs(cps[j]);
+				} else {
+					z = 0.5 * z;
+				}
+			}
+			vec3 c = texture(leaf_tex, (pos + hs) / size).rgb;
+			float gst = size.y / 18.0;
+			vec2 gd = abs(fract((pos + hs) / gst + 0.5) - 0.5) * gst;
+			float ln = 1.0 - smoothstep(1.0, 1.5, min(gd.x, gd.y));
+			if (facing < 0.0) {
+				vec3 gp = mix(vec3(0.969, 0.965, 0.941), vec3(0.45, 0.65, 0.9), ln * 0.3);
+				c = mix(gp, c, 0.10) * 0.97;
+			}
+			c *= sh * (1.0 - cr);
+			if (z > best_z) {
+				best_z = z;
+				best_col = c;
+			}
+		} else {
+			vec2 A = fa[k];
+			vec2 n = fn[k];
+			float s = dot(pos - A, n);
+			float cp = cps[k];
+			float crs = (1.0 - smoothstep(0.0, 1.5, abs(s))) * 0.25 * smoothstep(0.1, 0.6, psis[k]);
+			if (s <= 0.0 && top < 22) {
+				spos[top] = pos;
+				sk[top] = k - 1;
+				smask[top] = mask;
+				scr[top] = cr + crs;
+				top++;
+			}
+			if (((cp >= 0.0 && s > 0.0) || (cp < 0.0 && s < 0.0)) && top < 22) {
+				float cpp = cp >= 0.0 ? max(cp, 0.001) : min(cp, -0.001);
+				float ssrc = s / cpp;
+				spos[top] = pos + n * (ssrc - s);
+				sk[top] = k - 1;
+				smask[top] = mask | (1 << k);
+				scr[top] = cr + crs;
+				top++;
+			}
+		}
+	}
+	if (best_z < 0.0) {
+		return vec4(0.0);
+	}
+	return vec4(best_col, 1.0);
+}
+
+void fragment() {
+	vec2 o = UV * size;
+	float t = smoothstep(fly0, 1.0, p);
+	float S = mix(1.0, 0.07, smoothstep(0.08, 1.0, t));
+	vec2 P0 = size * 0.5;
+	vec2 P1 = vec2(size.x * 0.34, size.y * 0.8);
+	vec2 C = (1.0 - t) * (1.0 - t) * P0 + 2.0 * (1.0 - t) * t * P1 + t * t * target;
+	C += vec2(sin(t * 11.0) * 22.0, cos(t * 8.0) * 14.0) * sin(t * 3.14159);
+	float ang = t * 2.2 + sin(t * 7.0) * 0.18;
+	vec2 rel = o - C;
+	float ca = cos(-ang);
+	float sa = sin(-ang);
+	vec2 u = vec2(ca * rel.x - sa * rel.y, sa * rel.x + ca * rel.y) / S;
+	u.x /= 0.65 + 0.35 * abs(cos(t * 5.0));
+	vec4 res = sheet(u);
+	if (res.a < 0.5) {
+		float sh = sheet(u - vec2(8.0, 12.0) / S).a;
+		res = vec4(0.0, 0.0, 0.0, 0.22 * sh);
+	}
+	COLOR = res;
+}
+"""
+	_cf_shader = s
+	return s
+
+func crumple_flip(getter: Callable, away := true, before := Callable(), after := Callable()) -> void:
+	if _flipping:
+		return
+	_flipping = true
+	_calm(get_tree().root)
+	var x: Control = getter.call()
+	var vp := get_viewport()
+	var vsize := vp.get_visible_rect().size
+	var anc: Array = []
+	var a := x.get_parent()
+	while a:
+		if a is CanvasItem:
+			(a as CanvasItem).visibility_layer = 3
+			anc.append(a)
+		a = a.get_parent()
+	_set_layer(x, 3 if away else 2)
+	vp.canvas_cull_mask = 1
+	var sub := _make_sub(vp, vsize)
+	var layer := CanvasLayer.new()
+	layer.layer = 100
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	get_tree().root.add_child(layer)
+	var rect := ColorRect.new()
+	rect.mouse_filter = Control.MOUSE_FILTER_STOP
+	layer.add_child(rect)
+	rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if away:
+		_crumple_seed = Vector2(randf() * 50.0, randf() * 50.0)
+	var mat := ShaderMaterial.new()
+	mat.shader = _get_cf_shader()
+	mat.set_shader_parameter("leaf_tex", sub.get_texture())
+	mat.set_shader_parameter("size", vsize)
+	mat.set_shader_parameter("target", Vector2(vsize.x * 1.15, -vsize.y * 0.3))
+	mat.set_shader_parameter("seed", _crumple_seed)
+	var lines := _fold_lines(vsize)
+	var fa := PackedVector2Array()
+	var fnn := PackedVector2Array()
+	for i in 16:
+		if i < lines.size():
+			fa.append(lines[i][0])
+			fnn.append(lines[i][1])
+		else:
+			fa.append(Vector2.ZERO)
+			fnn.append(Vector2(1.0, 0.0))
+	var fdur := 0.18
+	mat.set_shader_parameter("nf", lines.size())
+	mat.set_shader_parameter("fa", fa)
+	mat.set_shader_parameter("fn", fnn)
+	mat.set_shader_parameter("fdur", fdur)
+	mat.set_shader_parameter("fstep", (0.70 - fdur) / float(maxi(lines.size() - 1, 1)))
+	mat.set_shader_parameter("fly0", 0.72)
+	var from := 0.0 if away else 1.0
+	var to := 1.0 if away else 0.0
+	mat.set_shader_parameter("p", from)
+	rect.material = mat
+	if away:
+		await RenderingServer.frame_post_draw
+		_set_layer(x, 2)
+	if before.is_valid():
+		before.call()
+	var tw := layer.create_tween()
+	tw.tween_method(func(v: float): mat.set_shader_parameter("p", v), from, to, 1.3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_callback(func():
+		if is_instance_valid(x):
+			_set_layer(x, 1)
+		for n in anc:
+			if is_instance_valid(n):
+				n.visibility_layer = 1
+		vp.canvas_cull_mask = 4294967295
+		if after.is_valid():
+			after.call()
+		sub.queue_free()
+		layer.queue_free()
+		_flipping = false)
+
+func _fold_lines(vsize: Vector2) -> Array:
+	var lines: Array = []
+	var weff := minf(vsize.x, vsize.y * 16.0 / 9.0)
+	var hh := vsize.y
+	if vsize.x > weff + 1.0:
+		lines.append([Vector2(-weff * 0.5, 0.0), Vector2(-1.0, 0.0)])
+		lines.append([Vector2(weff * 0.5, 0.0), Vector2(1.0, 0.0)])
+	var rr := minf(hh * 0.30, weff * 0.5)
+	var tp: Array = [
+		Vector2(0.0, -rr), Vector2(0.951 * rr, -0.309 * rr), Vector2(0.588 * rr, 0.809 * rr),
+		Vector2(-0.588 * rr, 0.809 * rr), Vector2(-0.951 * rr, -0.309 * rr)]
+	var cs: Array = [
+		Vector2(-weff * 0.5, -hh * 0.5), Vector2(weff * 0.5, -hh * 0.5),
+		Vector2(weff * 0.5, hh * 0.5), Vector2(-weff * 0.5, hh * 0.5)]
+	var ed: Array = []
+	for i in 5:
+		var a: Vector2 = tp[i]
+		var b: Vector2 = tp[(i + 1) % 5]
+		var d := (b - a).normalized()
+		var n := Vector2(-d.y, d.x)
+		if (-a).dot(n) > 0.0:
+			n = -n
+		ed.append([a, n])
+	for idx in [0, 4, 1, 3, 2]:
+		var a2: Vector2 = ed[idx][0]
+		var n2: Vector2 = ed[idx][1]
+		if idx != 2:
+			var dep := 0.0
+			for c in cs:
+				dep = maxf(dep, (c - a2).dot(n2))
+			var fr: Array = [0.5] if (idx == 0 or idx == 4) else [0.35, 0.7]
+			for f in fr:
+				lines.append([a2 + n2 * f * dep, n2])
+		lines.append([a2, n2])
+	return lines
+
+func _warmup() -> void:
+	var tex := ImageTexture.create_from_image(Image.create(4, 4, false, Image.FORMAT_RGBA8))
+	var layer := CanvasLayer.new()
+	layer.layer = 99
+	add_child(layer)
+	for sh in [_get_flip_shader(), _get_cf_shader(), _get_crumple_shader()]:
+		var r := ColorRect.new()
+		r.size = Vector2(2, 2)
+		r.modulate.a = 0.02
+		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var m := ShaderMaterial.new()
+		m.shader = sh
+		m.set_shader_parameter("leaf_tex", tex)
+		m.set_shader_parameter("base_tex", tex)
+		r.material = m
+		layer.add_child(r)
+	await get_tree().create_timer(0.6).timeout
+	layer.queue_free()

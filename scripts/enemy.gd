@@ -58,6 +58,9 @@ var spiral_a := 0.0
 var label: Label
 var dead := false
 var turn_speed := 7.0
+var spawn_t := 0.0
+var spawn_total := 0.0
+var _spawn_pts := PackedVector2Array()
 
 func _ready():
 	collision_layer = 2
@@ -79,7 +82,7 @@ func _ready():
 	outline.default_color = INK
 	body.add_child(outline)
 
-func setup(k: String, wave: int, diff: float):
+func setup(k: String, wave: int, diff: float, fx := 0.7):
 	kind = k
 	is_boss = k.begins_with("boss")
 	var w = 1.0 + float(wave) * 0.12
@@ -98,6 +101,8 @@ func setup(k: String, wave: int, diff: float):
 	bullet_damage = 8.0 * diff
 	col.shape.radius = radius
 	_build_shape()
+	if fx > 0.0:
+		_begin_spawn(fx * (1.6 if is_boss else 1.0))
 
 func _build_shape():
 	var pts = PackedVector2Array()
@@ -111,6 +116,12 @@ func _build_shape():
 	outline.width = OUTLINE.get(kind, 2.0)
 
 func _physics_process(delta):
+	if spawn_t > 0.0:
+		spawn_t -= delta
+	if spawn_t > 0.0:
+		_spawn_step()
+		return
+	_spawn_done()
 	if contact_cd > 0:
 		contact_cd -= delta
 	if player and is_instance_valid(player):
@@ -149,6 +160,46 @@ func _physics_process(delta):
 		flashing = false
 		fill.color = color
 
+func _begin_spawn(t: float):
+	spawn_total = t
+	spawn_t = t
+	set_deferred("monitorable", false)
+	remove_from_group("enemy")
+	_spawn_pts = outline.points
+	outline.closed = false
+	outline.points = PackedVector2Array()
+	fill.modulate.a = 0.0
+	body.scale = Vector2.ONE * 0.75
+	if player and is_instance_valid(player):
+		body.rotation = (player.global_position - global_position).angle()
+	queue_redraw()
+
+func _spawn_step():
+	var pr := clampf(1.0 - spawn_t / spawn_total, 0.0, 1.0)
+	var n := _spawn_pts.size()
+	var total := clampf(pr / 0.55, 0.0, 1.0) * float(n)
+	var full := int(floor(total))
+	var pts := PackedVector2Array()
+	for i in full + 1:
+		pts.append(_spawn_pts[i % n])
+	var rem := total - float(full)
+	if rem > 0.0 and full < n:
+		pts.append(_spawn_pts[full % n].lerp(_spawn_pts[(full + 1) % n], rem))
+	outline.points = pts if pts.size() >= 2 else PackedVector2Array()
+	var k := clampf((pr - 0.45) / 0.55, 0.0, 1.0)
+	fill.modulate.a = clampf((pr - 0.4) / 0.35, 0.0, 1.0)
+	body.scale = Vector2.ONE * (0.75 + 0.25 * k + 0.22 * sin(k * PI) * (1.0 - k))
+	queue_redraw()
+
+func _spawn_done():
+	outline.points = _spawn_pts
+	outline.closed = true
+	fill.modulate.a = 1.0
+	body.scale = Vector2.ONE
+	set_deferred("monitorable", true)
+	add_to_group("enemy")
+	queue_redraw()
+
 func _ranged_move(d: Vector2, dist: float, delta: float):
 	if dist > 350.0:
 		global_position += d.normalized() * speed * delta
@@ -168,6 +219,7 @@ func _ranged_move(d: Vector2, dist: float, delta: float):
 func take_damage(amount: float, crit := false):
 	if dead: return
 	if trans > 0.0 or ghost: return
+	if spawn_t > 0.0: return
 	if player and player.game:
 		player.game.dmg_dealt += minf(amount, maxf(hp, 0.0))
 		if crit: player.game.crit_hits += 1
@@ -184,6 +236,16 @@ func take_damage(amount: float, crit := false):
 		Sfx.play("hit", 0.35)
 
 func _draw():
+	if spawn_t > 0.0:
+		var pr := clampf(1.0 - spawn_t / spawn_total, 0.0, 1.0)
+		var ink := Color(0.1, 0.2, 0.55)
+		var rr := radius * lerpf(2.6, 1.15, pr)
+		draw_circle(Vector2.ZERO, radius * 1.3 * minf(pr * 2.0, 1.0), Color(ink.r, ink.g, ink.b, 0.10))
+		var a0 := pr * 5.0
+		for i in 10:
+			var a := a0 + TAU * float(i) / 10.0
+			draw_arc(Vector2.ZERO, rr, a, a + 0.32, 6, Color(ink.r, ink.g, ink.b, 0.85 * (1.0 - pr * 0.6)), 2.0)
+		draw_circle(Vector2.ZERO, 3.0 * (1.0 - pr) + 1.0, Color(ink.r, ink.g, ink.b, 0.8))
 	if is_boss:
 		var warn = boss_state == 1 and (kind == "boss_triangle" or (kind == "boss_limit" and phase == 0 and trans <= 0.0))
 		if warn:
