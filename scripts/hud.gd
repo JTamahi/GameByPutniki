@@ -48,6 +48,7 @@ func _build():
 	pb.text = "II"
 	pb.custom_minimum_size = Vector2(54, 54)
 	pb.pressed.connect(func(): game.toggle_pause())
+	UI.animate(pb)
 	root.add_child(pb)
 	pb.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	pb.offset_left = -70; pb.offset_top = 12; pb.offset_right = -16
@@ -234,6 +235,7 @@ func _upgrade_card(ch: Dictionary) -> Button:
 	var own = UI.label("уже взято: ×%d" % n if n > 0 else " ", 14, UI.DIM)
 	own.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(own)
+	UI.animate(b)
 	return b
 
 func _preview(id: String) -> String:

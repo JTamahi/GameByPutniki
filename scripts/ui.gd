@@ -61,6 +61,7 @@ func button(text: String, cb: Callable) -> Button:
 	b.custom_minimum_size = Vector2(280, 54)
 	b.pressed.connect(cb)
 	b.pressed.connect(func(): Sfx.play("click"))
+	animate(b)
 	return b
 
 func add_bg(parent: Node):
@@ -217,6 +218,7 @@ func card(title_text: String, desc: String, accent: Color, cb: Callable, size :=
 	var d = label(desc, 16, DIM)
 	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(d)
+	animate(b)
 	return b
 
 func _joy_side_text() -> String:
@@ -238,3 +240,247 @@ func _toggle_joy_mode(b: Button):
 func _joy_apply():
 	get_tree().call_group("joystick", "apply_settings")
 	Game.save_game()
+
+var _dent_cache: GradientTexture2D
+
+func _dent_tex() -> GradientTexture2D:
+	if _dent_cache:
+		return _dent_cache
+	var g := Gradient.new()
+	g.colors = PackedColorArray([Color(0.1, 0.15, 0.3, 0.30), Color(0.1, 0.15, 0.3, 0.0)])
+	g.offsets = PackedFloat32Array([0.0, 1.0])
+	var t := GradientTexture2D.new()
+	t.gradient = g
+	t.width = 128
+	t.height = 128
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(0.5, 0.5)
+	t.fill_to = Vector2(1.0, 0.5)
+	_dent_cache = t
+	return t
+
+func animate(b: Button) -> void:
+	b.pivot_offset = b.size * 0.5
+	var mat := ShaderMaterial.new()
+	mat.shader = _get_crumple_shader()
+	b.material = mat
+	b.resized.connect(func():
+		b.pivot_offset = b.size * 0.5
+		mat.set_shader_parameter("size", b.size))
+	var layer := Control.new()
+	layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.clip_contents = true
+	layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	b.add_child(layer)
+	var dent := TextureRect.new()
+	dent.texture = _dent_tex()
+	dent.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dent.size = Vector2(180, 180)
+	dent.pivot_offset = Vector2(90, 90)
+	dent.modulate.a = 0.0
+	layer.add_child(dent)
+	b.ready.connect(func(): _paper_shadow(b), CONNECT_ONE_SHOT)
+	b.gui_input.connect(func(e):
+		if e is InputEventMouseButton and e.pressed:
+			b.set_meta("press_pos", e.position))
+	b.button_down.connect(func():
+		_paper_press(b, mat, dent, b.get_meta("press_pos", b.size * 0.5)))
+	b.button_up.connect(func(): _paper_release(b, mat, dent))
+	if not DisplayServer.is_touchscreen_available():
+		b.mouse_entered.connect(func():
+			if not b.disabled and not b.button_pressed:
+				_btn_scale(b, 1.03, 0.1))
+		b.mouse_exited.connect(func(): _btn_scale(b, 1.0, 0.1))
+
+
+func _paper_shadow(b: Button) -> void:
+	for st in ["normal", "hover", "pressed", "hover_pressed"]:
+		var sb = b.get_theme_stylebox(st)
+		if sb is StyleBoxFlat:
+			var c: StyleBoxFlat = sb.duplicate()
+			c.set_corner_radius_all(3)
+			c.shadow_color = Color(0.1, 0.15, 0.3, 0.16)
+			if st.contains("pressed"):
+				c.shadow_size = 1
+				c.shadow_offset = Vector2(0, 1)
+			else:
+				c.shadow_size = 8 if st == "hover" else 6
+				c.shadow_offset = Vector2(0, 4)
+			b.add_theme_stylebox_override(st, c)
+	var d = b.get_theme_stylebox("disabled")
+	if d is StyleBoxFlat:
+		var dc: StyleBoxFlat = d.duplicate()
+		dc.set_corner_radius_all(3)
+		b.add_theme_stylebox_override("disabled", dc)
+	var nsb = b.get_theme_stylebox("normal")
+	if nsb is StyleBoxFlat and b.material is ShaderMaterial:
+		b.material.set_shader_parameter("border_w", float(nsb.border_width_left))
+		b.material.set_shader_parameter("border_col", nsb.border_color)
+
+func _paper_press(b: Button, mat: ShaderMaterial, dent: TextureRect, p: Vector2) -> void:
+	_btn_scale(b, 0.97, 0.07)
+	for key in ["fade_tw", "press_tw"]:
+		if b.has_meta(key):
+			var old = b.get_meta(key)
+			if old is Tween and old.is_valid():
+				old.kill()
+	var rt := b.create_tween()
+	rt.tween_property(b, "rotation", randf_range(-0.012, 0.012), 0.06)
+	dent.position = p - dent.size * 0.5
+	dent.scale = Vector2(0.3, 0.3)
+	mat.set_shader_parameter("size", b.size)
+	mat.set_shader_parameter("origin", p)
+	mat.set_shader_parameter("seed", Vector2(randf() * 500.0, randf() * 500.0))
+	mat.set_shader_parameter("grow", 0.0)
+	mat.set_shader_parameter("fade", 1.0)
+	var tw := b.create_tween().set_parallel(true)
+	tw.tween_property(dent, "modulate:a", 1.0, 0.08)
+	tw.tween_property(dent, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_method(func(v: float): mat.set_shader_parameter("grow", v), 0.0, 1.0, 0.2)
+	b.set_meta("press_tw", tw)
+
+func _paper_release(b: Button, mat: ShaderMaterial, dent: TextureRect) -> void:
+	_btn_scale(b, 1.0, 0.16, true)
+	if b.has_meta("press_tw"):
+		var old = b.get_meta("press_tw")
+		if old is Tween and old.is_valid():
+			old.kill()
+	var rt := b.create_tween()
+	rt.tween_property(b, "rotation", 0.0, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var tw := b.create_tween().set_parallel(true)
+	tw.tween_property(dent, "modulate:a", 0.0, 0.3)
+	tw.tween_method(func(v: float): mat.set_shader_parameter("fade", v), 1.0, 0.0, 0.7)
+	b.set_meta("fade_tw", tw)
+
+func _btn_scale(b: Control, to: float, t: float, bounce := false) -> void:
+	if b.has_meta("scale_tw"):
+		var old = b.get_meta("scale_tw")
+		if old is Tween and old.is_valid():
+			old.kill()
+	var tw := b.create_tween()
+	var tr = tw.tween_property(b, "scale", Vector2(to, to), t)
+	if bounce:
+		tr.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	else:
+		tr.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	b.set_meta("scale_tw", tw)
+
+var _crease_curve: Curve
+
+func _get_crease_curve() -> Curve:
+	if _crease_curve:
+		return _crease_curve
+	var c := Curve.new()
+	c.add_point(Vector2(0.0, 0.05))
+	c.add_point(Vector2(0.5, 1.0))
+	c.add_point(Vector2(1.0, 0.05))
+	_crease_curve = c
+	return c
+
+var _crumple_shader: Shader
+
+func _get_crumple_shader() -> Shader:
+	if _crumple_shader:
+		return _crumple_shader
+	var s := Shader.new()
+	s.code = """
+shader_type canvas_item;
+uniform vec2 size = vec2(100.0);
+uniform vec2 origin = vec2(50.0);
+uniform vec2 seed = vec2(0.0);
+uniform float grow = 0.0;
+uniform float fade = 0.0;
+uniform float cell = 40.0;
+uniform float strength = 1.0;
+uniform float bite = 6.0;
+uniform float chamfer = 14.0;
+uniform float border_w = 0.0;
+uniform vec4 border_col : source_color = vec4(0.0);
+varying vec2 lpos;
+
+vec2 hash2(vec2 p) {
+	p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)));
+	return fract(sin(p) * 43758.5453);
+}
+
+float eh(float i, float s) {
+	return hash2(vec2(i + seed.y, s + seed.x)).x;
+}
+
+float edge_depth(float x, float s) {
+	float u = x / 28.0;
+	float i = floor(u);
+	return mix(eh(i, s), eh(i + 1.0, s), fract(u));
+}
+
+void vor(vec2 p, out float facet, out float edge) {
+	vec2 ip = floor(p);
+	vec2 fp = fract(p);
+	float d1 = 8.0;
+	float d2 = 8.0;
+	vec2 id = vec2(0.0);
+	for (int j = -1; j <= 1; j++) {
+		for (int i = -1; i <= 1; i++) {
+			vec2 g = vec2(float(i), float(j));
+			vec2 r = g + hash2(ip + g) - fp;
+			float d = dot(r, r);
+			if (d < d1) {
+				d2 = d1;
+				d1 = d;
+				id = ip + g;
+			} else if (d < d2) {
+				d2 = d;
+			}
+		}
+	}
+	edge = sqrt(d2) - sqrt(d1);
+	vec2 t = hash2(id + 7.3) * 2.0 - 1.0;
+	facet = dot(t, normalize(vec2(-0.6, -0.8)));
+}
+
+void vertex() {
+	lpos = VERTEX;
+}
+
+void fragment() {
+	if (grow * fade > 0.001) {
+		vec2 q = (lpos + seed) / cell;
+		q = vec2(q.x * 0.8 + q.y * 0.35, q.y * 1.25 - q.x * 0.2);
+		float f1;
+		float e1;
+		float f2;
+		float e2;
+		vor(q, f1, e1);
+		vor(q * 2.1 + 13.7, f2, e2);
+		float crease = max(1.0 - smoothstep(0.0, 0.07, e1), 0.55 * (1.0 - smoothstep(0.0, 0.06, e2)));
+		float shade = f1 * 0.10 + f2 * 0.05;
+		float R = length(size) + 60.0;
+		float reveal = 1.0 - smoothstep(grow * R - 60.0, grow * R, distance(lpos, origin));
+		float inside = step(0.0, lpos.x) * step(lpos.x, size.x) * step(0.0, lpos.y) * step(lpos.y, size.y);
+		float k = reveal * fade * inside * strength;
+		COLOR.rgb *= 1.0 + k * (shade - crease * 0.14);
+		COLOR.rgb += k * max(shade, 0.0) * 0.5;
+
+		float e = fade * min(grow * 4.0, 1.0);
+		float A = min(bite, min(size.x, size.y) * 0.14) * e;
+		float C = min(chamfer, min(size.x, size.y) * 0.4) * e;
+		float m = 1000.0;
+		m = min(m, lpos.y - edge_depth(lpos.x, 1.0) * A);
+		m = min(m, size.y - lpos.y - edge_depth(lpos.x, 2.0) * A);
+		m = min(m, lpos.x - edge_depth(lpos.y, 3.0) * A);
+		m = min(m, size.x - lpos.x - edge_depth(lpos.y, 4.0) * A);
+		m = min(m, (lpos.x + lpos.y - eh(11.0, 5.0) * C) * 0.7071);
+		m = min(m, ((size.x - lpos.x) + lpos.y - eh(12.0, 5.0) * C) * 0.7071);
+		m = min(m, (lpos.x + (size.y - lpos.y) - eh(13.0, 5.0) * C) * 0.7071);
+		m = min(m, ((size.x - lpos.x) + (size.y - lpos.y) - eh(14.0, 5.0) * C) * 0.7071);
+		if (m < 0.0) {
+			COLOR.a = 0.0;
+		} else if (border_w > 0.0) {
+			float bm = 1.0 - smoothstep(border_w - 0.7, border_w, m);
+			COLOR.rgb = mix(COLOR.rgb, border_col.rgb, bm);
+		}
+	}
+}
+"""
+	_crumple_shader = s
+	return s
