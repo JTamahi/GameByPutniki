@@ -5,7 +5,7 @@
 
 > e^(iπ) + 1 = 0
 
-![Меню игры](docs/screenshots/menu.png)
+![Меню игры](screenshots/menu.png)
 
 ---
 
