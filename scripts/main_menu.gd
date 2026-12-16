@@ -105,13 +105,9 @@ func _show_modes():
 	v.add_child(back)
 	
 func _show_story_levels():
-	# Закрываем панель режимов, чтобы не плодить окна
 	modes_panel.visible = false
 
-	if is_instance_valid(story_panel):
-		story_panel.queue_free()
 	var panel = Control.new()
-	story_panel = panel
 	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(panel)
 
@@ -130,30 +126,26 @@ func _show_story_levels():
 	panel.add_child(cc)
 
 	var v = VBoxContainer.new()
-	v.add_theme_constant_override("separation", 14)
+	v.add_theme_constant_override("separation", 16)
 	cc.add_child(v)
 
-	v.add_theme_constant_override("separation", 18)
 	v.add_child(UI.title("СЮЖЕТНЫЙ РЕЖИМ", 40))
-	var hint = UI.label("Выберите главу", 18, UI.DIM)
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(hint)
 	var row = HBoxContainer.new()
-	row.add_theme_constant_override("separation", 20)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 18)
 	v.add_child(row)
+
 	var chapters = [
-		["I. Кромка листа", "π просыпается на краю листа и идёт к Сгибу, где застрял Предел.\n\nБосс: Контрольная клетка", UI.GREEN],
-		["II. Сгиб", "Лист крошится на квадраты, сетка слушается врагов. Впереди идол геометрии.\n\nБосс: Золотое сечение", UI.AMBER],
-		["III. Окрестность", "Предел наращивает грани без остановки. Он не злой, он застрял.\n\nБосс: Предел", UI.MAGENTA],
+		["I. Кромка", "Внешняя часть Листа. Впереди — Сгиб, где мир порвался.", UI.GREEN, "Контрольная клетка"],
+		["II. Окрестность", "Область вокруг Предела. Здесь идол Геометрии — Золотое сечение.", UI.AMBER, "Золотое сечение"],
+		["III. Предел", "Центр Окрестности. Сердце раскола. Он не злой — он застрял.", UI.MAGENTA, "Предел"],
 	]
 	for i in 3:
 		var n = i + 1
 		var ch = chapters[i]
-		row.add_child(UI.card(ch[0], ch[1], ch[2], func(): _start_story_level(n), Vector2(340, 260)))
-	var back = UI.button("НАЗАД", func(): UI.crumple_flip(func(): return modes_panel, false, _prep_story_back, _close_story.bind(panel)))
-	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	v.add_child(back)
+		row.add_child(UI.card(ch[0], ch[1], ch[2], func(): _start_story_level(n), Vector2(340, 260), ch[3]))
+
+	v.add_child(UI.button("НАЗАД", func(): panel.queue_free(); _show_modes()))
 
 func _hide_modes():
 	modes_panel.visible = false

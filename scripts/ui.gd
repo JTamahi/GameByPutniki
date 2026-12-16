@@ -248,7 +248,7 @@ func primary_button(text: String, cb: Callable) -> Button:
 		b.add_theme_color_override(c, Color.WHITE)
 	return b
 
-func card(title_text: String, desc: String, accent: Color, cb: Callable, size := Vector2(340, 220)) -> Button:
+func card(title_text: String, desc: String, accent: Color, cb: Callable, size := Vector2(340, 220), boss_name: String = "") -> Button:
 	var b = Button.new()
 	b.custom_minimum_size = size
 	b.pressed.connect(cb)
@@ -275,6 +275,15 @@ func card(title_text: String, desc: String, accent: Color, cb: Callable, size :=
 	var d = label(desc, 16, DIM)
 	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(d)
+	if boss_name != "":
+		var spacer = Control.new()
+		spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(spacer)
+		var bl = label("Босс: " + boss_name, 14, accent)
+		bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		bl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.add_child(bl)
 	animate(b)
 	return b
 
