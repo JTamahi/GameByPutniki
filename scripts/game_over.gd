@@ -17,6 +17,7 @@ var earned := 0
 var won := false
 
 func _ready():
+	get_window().content_scale_factor = 1.0
 	theme = UI.theme
 	UI.add_bg(self)
 	var r: Dictionary = Game.last_run

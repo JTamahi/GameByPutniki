@@ -110,6 +110,8 @@ func _ready():
 	running = true
 
 func _apply_mobile_scale() -> void:
+	if not is_inside_tree():
+		return
 	var w := get_window()
 	var f := 1.0
 	if OS.has_feature("mobile") or FORCE_MOBILE:
@@ -606,7 +608,10 @@ func _soft_resume() -> void:
 
 func _exit_tree():
 	Engine.time_scale = 1.0
-	get_window().content_scale_factor = 1.0
+	var w := get_tree().root
+	if w.size_changed.is_connected(_apply_mobile_scale):
+		w.size_changed.disconnect(_apply_mobile_scale)
+	w.content_scale_factor = 1.0
 
 func quit_to_menu():
 	Game.stage = 1
