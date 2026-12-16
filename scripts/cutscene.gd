@@ -24,6 +24,8 @@ var _art_t := 0.0
 var _art_p := 0.0
 var _exiting := false
 var _exit_t := 0.0
+var _bg_items: Array = []
+var _rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
 	if Game.pending_cutscene.has("story_key"):
@@ -44,6 +46,18 @@ func _ready() -> void:
 	resized.connect(_layout)
 	gui_input.connect(_on_gui_input)
 	_show_panel()
+	_rng.seed = 20260611
+	var syms := ["π", "Σ", "Δ", "Γ", "x", "y", "=", "+", "−", "²", "θ", "α", "β", "λ", "μ", "ω", "∞", "√", "∫", "∑"]
+	for i in 22:
+		_bg_items.append({
+			"x": _rng.randf(),
+			"y": _rng.randf(),
+			"speed": _rng.randf_range(0.004, 0.012),
+			"size": _rng.randi_range(14, 28),
+			"alpha": _rng.randf_range(0.04, 0.10),
+			"sym": syms[_rng.randi() % syms.size()],
+			"phase": _rng.randf() * TAU,
+		})
 
 func _build_ui() -> void:
 	_text = Label.new()
@@ -161,6 +175,13 @@ func _draw() -> void:
 	var cell: float = size.y / 18.0
 	var lw: float = maxf(2.0, size.x / 640.0)
 	draw_rect(Rect2(Vector2.ZERO, size), PAPER)
+	for it in _bg_items:
+		var tt: float = _art_t * it.speed * 10.0 + it.phase
+		var bx: float = it.x * size.x + sin(tt * 0.7) * 30.0
+		var by: float = fposmod(it.y * size.y + _art_t * it.speed * size.y * 6.0, size.y + 80.0) - 40.0
+		var col := Color(INK.r, INK.g, INK.b, it.alpha * (0.7 + 0.3 * sin(tt * 1.5)))
+		var w: float = _font.get_string_size(it.sym, HORIZONTAL_ALIGNMENT_LEFT, -1, it.size).x
+		draw_string(_font, Vector2(bx - w * 0.5, by), it.sym, HORIZONTAL_ALIGNMENT_LEFT, -1, it.size, col)
 	var grid_col := Color(0.30, 0.52, 0.80, 0.25 + 0.05 * sin(_art_t * 1.2))
 	var gx: float = cell
 	while gx < size.x:
@@ -175,15 +196,18 @@ func _draw() -> void:
 		return
 	var art := Rect2(Vector2(cell * 1.2, cell * 1.8), Vector2(size.x - cell * 2.4, size.y * 0.60))
 	var art_local := Rect2(Vector2(-art.size.x * 0.5, -art.size.y * 0.5), art.size)
-	var in_p := _ease_out_back(clampf(_panel_alpha, 0.0, 1.0))
-	var breath: float = 1.0 + 0.012 * sin(_art_t * 2.0)
-	var ent_scale := 0.9 + 0.1 * in_p
-	var ent_rot := (1.0 - clampf(_panel_alpha, 0.0, 1.0)) * 0.035
-	var ex_scale := (1.0 - 0.12 * _exit_t) if _exiting else 1.0
-	var ex_rot := (-0.05 * _exit_t) if _exiting else 0.0
-	var sc := breath * ent_scale * ex_scale
+	var pp_alpha := clampf(_panel_alpha, 0.0, 1.0)
+	var in_p := _ease_out_back(pp_alpha)
+	var breath: float = 1.0 + 0.015 * sin(_art_t * 1.5)
+	var ent_scale := 0.72 + 0.28 * in_p
+	var push_scale := 1.0 + 0.03 * pp_alpha
+	var ent_rot := (1.0 - pp_alpha) * 0.07
+	var ex_scale := (1.0 - 0.14 * _exit_t) if _exiting else 1.0
+	var ex_rot := (-0.06 * _exit_t) if _exiting else 0.0
+	var ent_y := (1.0 - pp_alpha) * 45.0
+	var sc := breath * ent_scale * push_scale * ex_scale
 	var rot := ent_rot + ex_rot + sin(_art_t * 0.7) * 0.008
-	draw_set_transform(art.get_center(), rot, Vector2(sc, sc))
+	draw_set_transform(art.get_center() + Vector2(0, ent_y), rot, Vector2(sc, sc))
 	match _panels[_index].get("art", ""):
 		"unity": _art_unity(art_local, lw)
 		"zero": _art_zero(art_local, lw)
@@ -218,11 +242,13 @@ func _art_unity(r: Rect2, lw: float) -> void:
 	var u: float = minf(r.size.x, r.size.y)
 	var rad: float = u * 0.30
 	var p := _ease_out(_art_p)
-	draw_arc(c, rad * (1.0 + 0.06 * sin(_art_t * 2.0)), 0.0, TAU, 64, Color(INK, 0.12), lw * 1.2, true)
-	var cnt := int(p * 64.0)
+	for k in 2:
+		var rp := fposmod(_art_t * 0.3 + float(k) * 0.5, 1.0)
+		_ring(c, rad * (1.1 + 0.35 * rp), GOLD, (1.0 - rp) * 0.22 * p, lw * 1.1)
+	var cnt := int(p * 72.0)
 	for i in cnt:
-		var a0 := TAU * float(i) / 64.0
-		var a1 := TAU * float(i + 1) / 64.0 + 0.01
+		var a0 := TAU * float(i) / 72.0
+		var a1 := TAU * float(i + 1) / 72.0 + 0.01
 		draw_arc(c, rad, a0, a1, 2, INK, lw * 1.8, true)
 	var dg := _seg(_art_p, 0.25, 0.7)
 	draw_line(c - Vector2(rad * dg, 0), c + Vector2(rad * dg, 0), Color(INK, 0.5), lw * 1.3, true)
@@ -230,9 +256,9 @@ func _art_unity(r: Rect2, lw: float) -> void:
 	if cg > 0.0:
 		var start := -PI * 0.85
 		var end := start + TAU * 0.7 * _ease_out(cg)
-		draw_arc(c, rad, start, end, 48, GOLD, lw * 2.6, true)
+		draw_arc(c, rad, start, end, 56, GOLD, lw * 2.6, true)
 		var hp := c + Vector2(cos(end), sin(end)) * rad
-		draw_circle(hp, 3.5 + 1.5 * sin(_art_t * 8.0), GOLD)
+		_sparkle(hp, 4.0 + 1.5 * sin(_art_t * 3.0), GOLD, 0.9)
 	var lp := _seg(_art_p, 0.55, 1.0)
 	_sym(c + Vector2(0.0, rad * 0.22), "d", int(rad * 0.28), Color(INK, 0.65), lp)
 	_sym(c + Vector2(0.0, -rad * 1.15), "C", int(rad * 0.32), GOLD, lp)
@@ -341,62 +367,61 @@ func _art_split(r: Rect2, lw: float) -> void:
 func _art_memory(r: Rect2, lw: float) -> void:
 	var u := minf(r.size.x, r.size.y)
 	var c := r.get_center()
-	var orbit := 0.25 + 0.04 * sin(_art_t * 1.5)
+	var orbit := 0.25 + 0.04 * sin(_art_t * 1.2)
 	for i in 5:
-		var ang := _art_t * 0.35 + TAU * float(i) / 5.0
+		var ang := _art_t * 0.3 + TAU * float(i) / 5.0
 		var p := c + Vector2(cos(ang), sin(ang)) * u * orbit
 		var sym: String = ["x", "y", "Σ", "Δ", "Γ"][i]
-		_sym(p, sym, int(u * 0.10), Color(INK, 0.25), _seg(_art_p, 0.1 + i * 0.05, 0.8))
-	for k in 2:
-		var ring_p := fposmod(_art_t * 0.5 + float(k) * 0.5, 1.0)
-		draw_arc(c, u * 0.12 + u * 0.28 * ring_p, 0.0, TAU, 48, Color(INK, 0.18 * (1.0 - ring_p)), lw * 1.2, true)
+		_sym(p, sym, int(u * 0.11), Color(INK, 0.35), _seg(_art_p, 0.1 + i * 0.05, 0.8))
+	for k in 3:
+		var ring_p := fposmod(_art_t * 0.35 + float(k) * 0.33, 1.0)
+		_ring(c, u * 0.14 + u * 0.30 * ring_p, GOLD, (1.0 - ring_p) * 0.18, lw * 1.1)
 	var pp := _ease_out_back(_seg(_art_p, 0.0, 0.6))
 	_sym(c, "π", int(u * 0.5 * (0.7 + 0.3 * pp)), INK, pp)
-	_sym(c + Vector2(0.0, u * 0.38), "+  ×  ∑  ∫", int(u * 0.13 * (0.85 + 0.15 * sin(_art_t * 3.0))), Color(INK, 0.7), _seg(_art_p, 0.4, 1.0))
+	_sym(c + Vector2(0.0, u * 0.38), "+  ×  ∑  ∫", int(u * 0.13 * (0.85 + 0.15 * sin(_art_t * 2.5))), Color(INK, 0.7), _seg(_art_p, 0.4, 1.0))
 
 func _art_edge(r: Rect2, lw: float) -> void:
 	var u := minf(r.size.x, r.size.y)
 	var fx := r.position.x + r.size.x * 0.62
 	var seg_len := r.size.y / 24.0
-	var dash_offset := fposmod(_art_t * 20.0, seg_len * 2.0)
+	var dash_offset := fposmod(_art_t * 16.0, seg_len * 2.0)
 	var y := r.position.y - dash_offset
 	while y < r.end.y:
 		var a := maxf(y, r.position.y)
 		var b := minf(y + seg_len, r.end.y)
 		if b > a:
-			draw_line(Vector2(fx, a), Vector2(fx, b), Color(INK, 0.7), lw)
+			draw_line(Vector2(fx, a), Vector2(fx, b), Color(INK, 0.75), lw)
 		y += seg_len * 2.0
-	_sym(Vector2(fx, r.position.y + u * 0.08), "Сгиб", int(u * 0.1), RED, _seg(_art_p, 0.0, 0.3))
+	_sym(Vector2(fx, r.position.y + u * 0.08), "Сгиб", int(u * 0.11), RED, _seg(_art_p, 0.0, 0.3))
 	var e := _ease_out(_seg(_art_p, 0.15, 0.7))
 	var px := lerpf(r.position.x + r.size.x * 0.05, r.position.x + r.size.x * 0.18, e)
-	_sym(Vector2(px, r.position.y + r.size.y * 0.55), "π", int(u * 0.3), INK, e)
+	_sym(Vector2(px, r.position.y + r.size.y * 0.55), "π", int(u * 0.32), INK, e)
 	var bc := r.position + Vector2(r.size.x * 0.82, r.size.y * 0.5)
 	var cp := _seg(_art_p, 0.4, 1.0)
 	if cp > 0.0:
 		var pr := u * 0.28 * _ease_out_back(cp)
-		_poly(bc, pr, 48, _art_t * 0.15, Color(INK, 0.06), lw * 1.5, cp)
-		_sym(bc + Vector2(0.0, -u * 0.38), "n → ∞", int(u * 0.12 * (0.9 + 0.1 * sin(_art_t * 4.0))), GOLD, cp)
+		for g in 3:
+			_poly(bc, pr * (1.0 - g * 0.12), 48, _art_t * (0.12 + g * 0.04), Color(INK, 0.06), lw * 1.2, cp)
+		_sym(bc + Vector2(0.0, -u * 0.4), "n → ∞", int(u * 0.12 * (0.9 + 0.1 * sin(_art_t * 2.5))), GOLD, cp)
+		for k in 6:
+			var a := TAU * float(k) / 6.0 + _art_t * 0.4
+			var p := bc + Vector2(cos(a), sin(a)) * pr * 1.15
+			_sparkle(p, 1.8, GOLD, 0.6 * cp)
 
 func _art_exam(r: Rect2, lw: float) -> void:
 	var u := minf(r.size.x, r.size.y)
-	var c := r.position + Vector2(r.size.x * 0.3, r.size.y * 0.5)
-	var ep := _ease_out(_seg(_art_p, 0.0, 0.5))
-	_poly(c, u * 0.26 * ep, 4, PI / 4.0 + _art_t * 0.1, Color("#D9A400"), lw * 1.5, ep)
-	var cp := _seg(_art_p, 0.25, 0.7)
-	if cp > 0.0:
-		var cr := PackedVector2Array([c + Vector2(-u * 0.18, -u * 0.2), c + Vector2(-u * 0.02, -u * 0.04), c + Vector2(-u * 0.1, u * 0.08), c + Vector2(u * 0.08, u * 0.22)])
-		var cnt := maxi(2, int(ceil(cp * cr.size())))
-		draw_polyline(cr.slice(0, cnt), INK, lw * 1.2, true)
-	var spots := [Vector2(0.6, 0.28), Vector2(0.78, 0.5), Vector2(0.62, 0.74), Vector2(0.88, 0.72)]
-	var rots := [0.2, 0.5, 0.1, 0.4]
+	var c := r.position + Vector2(r.size.x * 0.5, r.size.y * 0.5)
+	var t := _ease_out(_art_p)
+	_poly(c, u * 0.28 * t, 4, PI / 4.0 + _art_t * 0.15, Color("#D9A400"), lw * 1.5, t)
+	_poly(c, u * 0.2 * t, 4, PI / 4.0 + _art_t * 0.15, Color(PAPER.r, PAPER.g, PAPER.b, 0.0), lw, 0.0)
+	_sym(c, "экзамен", int(u * 0.12), Color(INK, 0.7 * t), t)
 	for i in 4:
-		var local := _seg(_art_p, 0.45 + i * 0.07, 0.9 + i * 0.05)
-		var e := _ease_out_back(local)
-		if e <= 0.0:
+		var a := TAU * float(i) / 4.0 + PI / 4.0 + _art_t * 0.3
+		var local := _seg(_art_p, 0.3 + i * 0.06, 0.85)
+		if local <= 0.0:
 			continue
-		var target := r.position + Vector2(spots[i].x * r.size.x, spots[i].y * r.size.y)
-		var pos := c.lerp(target, e)
-		_poly(pos, u * 0.09 * e, 4, PI / 4.0 + rots[i] + _art_t * 0.5, Color("#D9A400"), lw, clampf(local * 1.5, 0.0, 1.0))
+		var p := c + Vector2(cos(a), sin(a)) * u * 0.42 * _ease_out_back(local)
+		_poly(p, u * 0.07 * local, 4, a + _art_t * 0.4, Color("#D9A400"), lw, local * 0.85)
 
 func _art_grid(r: Rect2, lw: float) -> void:
 	var u := minf(r.size.x, r.size.y)
@@ -458,19 +483,21 @@ func _art_glitch(r: Rect2, lw: float) -> void:
 func _art_hives(r: Rect2, lw: float) -> void:
 	var u := minf(r.size.x, r.size.y)
 	var c := r.position + Vector2(r.size.x * 0.5, r.size.y * 0.5)
-	var hp := _ease_out_back(_seg(_art_p, 0.0, 0.5))
-	_poly(c, u * 0.28 * hp, 6, _art_t * 0.15, Color("#D62828"), lw * 1.5, hp)
-	if hp > 0.5:
-		var crack := PackedVector2Array([c + Vector2(-u * 0.05, -u * 0.28), c + Vector2(u * 0.06, -u * 0.1), c + Vector2(-u * 0.07, u * 0.05), c + Vector2(u * 0.04, u * 0.28)])
-		draw_polyline(crack, INK, lw, true)
-	for i in 6:
-		var local := _seg(_art_p, 0.4 + i * 0.06, 0.9 + i * 0.03)
-		var e := _ease_out_back(local)
-		if e <= 0.0:
-			continue
-		var a := TAU * float(i) / 6.0 + 0.26
-		var off := Vector2(cos(a), sin(a)) * u * 0.46 * e
-		_poly(c + off, u * 0.08 * e, 6, a + _art_t * 0.6, Color("#D62828"), lw, clampf(local * 1.5, 0.0, 1.0))
+	var t := _ease_out(_art_p)
+	for ring in 3:
+		var n: int = 6 + ring * 6
+		var rad: float = u * (0.30 + ring * 0.14)
+		for i in n:
+			var local := _seg(_art_p, 0.05 + ring * 0.08 + float(i) * 0.018, 0.55 + ring * 0.08)
+			if local <= 0.0:
+				continue
+			var a := TAU * float(i) / float(n) + _art_t * (0.08 + ring * 0.04)
+			var p := c + Vector2(cos(a), sin(a)) * rad * _ease_out_back(local)
+			_poly(p, u * 0.055 * local, 6, a + _art_t * 0.25, Color("#D62828"), lw * 0.8, local * 0.8)
+	var pp := _ease_out_back(_seg(_art_p, 0.0, 0.5))
+	if pp > 0.0:
+		_poly(c, u * 0.26 * pp, 6, _art_t * 0.18, Color("#D62828"), lw * 1.6, pp)
+		_sym(c, "φ", int(u * 0.14 * (0.85 + 0.15 * sin(_art_t * 2.5))), GOLD, pp)
 
 func _art_delta(r: Rect2, lw: float) -> void:
 	var u := minf(r.size.x, r.size.y)
@@ -500,15 +527,16 @@ func _art_waves(r: Rect2, lw: float) -> void:
 	var u := minf(r.size.x, r.size.y)
 	var mid_y := r.position.y + r.size.y * 0.55
 	var wp := _ease_out(_seg(_art_p, 0.0, 0.7))
-	var n := maxi(2, int(wp * 37.0))
+	var n := maxi(2, int(wp * 48.0))
 	var sin_pts := PackedVector2Array()
 	var cos_pts := PackedVector2Array()
 	for i in n:
-		var t := float(i) / 36.0
+		var t := float(i) / 47.0
 		var x := r.position.x + t * r.size.x
-		var ph := t * TAU * 2.0 + _art_t * 2.0
-		sin_pts.append(Vector2(x, mid_y + sin(ph) * u * 0.12))
-		cos_pts.append(Vector2(x, mid_y + cos(ph) * u * 0.12))
+		var ph := t * TAU * 2.0 + _art_t * 1.5
+		var amp := u * 0.12 * (0.6 + 0.4 * sin(t * PI))
+		sin_pts.append(Vector2(x, mid_y + sin(ph) * amp))
+		cos_pts.append(Vector2(x, mid_y + cos(ph) * amp))
 	if sin_pts.size() >= 2:
 		draw_polyline(sin_pts, Color("#2B5CC4"), lw * 1.6, true)
 		draw_polyline(cos_pts, Color("#3E9C5C"), lw * 1.6, true)
@@ -516,18 +544,27 @@ func _art_waves(r: Rect2, lw: float) -> void:
 	if pp > 0.0:
 		_sym(r.position + Vector2(r.size.x * 0.5, mid_y - u * 0.28), "π", int(u * 0.28 * (0.75 + 0.25 * pp)), INK, pp)
 	_sym(r.get_center() + Vector2(0.0, -r.size.y * 0.3), "e … i … 1 … 0", int(u * 0.14), Color(INK, 0.5), _seg(_art_p, 0.6, 1.0))
+	for k in 6:
+		var a := _art_t * 0.6 + TAU * float(k) / 6.0
+		var p := Vector2(r.position.x + r.size.x * 0.5 + cos(a) * u * 0.5, mid_y + sin(a) * u * 0.18)
+		_sparkle(p, 2.0, Color("#2B5CC4") if k % 2 == 0 else Color("#3E9C5C"), 0.5 * wp)
 
 func _art_many_sides(r: Rect2, lw: float) -> void:
 	var u := minf(r.size.x, r.size.y)
 	var c := r.position + Vector2(r.size.x * 0.5, r.size.y * 0.55)
 	var t := _ease_out(_art_p)
 	var sides := 8 + int(t * 22.0)
-	for g in 2:
-		_poly(c, u * (0.26 + float(g) * 0.05), sides + g * 4, _art_t * (0.12 + g * 0.1) + float(g) * 0.4, Color(INK, 0.05), lw, 1.0)
+	for g in 3:
+		var rad := u * (0.24 + float(g) * 0.04)
+		_poly(c, rad, sides + g * 6, _art_t * (0.08 + g * 0.06) + float(g) * 0.3, Color(INK, 0.05 + g * 0.02), lw * 1.0, 1.0)
 	var pp := _ease_out_back(_seg(_art_p, 0.3, 0.9))
 	if pp > 0.0:
-		_poly(c, u * 0.32 * pp, sides, _art_t * 0.08, Color(INK, 0.12), lw * 1.5, pp)
-		_sym(c + Vector2(0.0, -u * 0.44), "…", int(u * 0.2), Color(INK, 0.55), pp)
+		_poly(c, u * 0.30 * pp, sides, _art_t * 0.06, Color(INK, 0.12), lw * 1.5, pp)
+		_sym(c + Vector2(0.0, -u * 0.46), "…", int(u * 0.2), Color(INK, 0.55), pp)
+	for i in sides:
+		var a := TAU * float(i) / float(sides) + _art_t * 0.06
+		var p := c + Vector2(cos(a), sin(a)) * u * 0.30 * pp
+		_sparkle(p, 1.6, GOLD, 0.5 * pp)
 
 func _art_circle(r: Rect2, lw: float) -> void:
 	var u := minf(r.size.x, r.size.y)
@@ -702,65 +739,68 @@ func _art_boss_cell_defeated(r: Rect2, lw: float) -> void:
 	for dx: int in [-1, 0, 1]:
 		for dy: int in [-1, 0, 1]:
 			var idx: int = (dx + 1) * 3 + (dy + 1)
-			if idx == 5:
+			var local: float = _seg(_art_p, float(idx) * 0.05, 0.55 + float(idx) * 0.03)
+			if local <= 0.0:
 				continue
-			var rc := Rect2(c + Vector2(dx * cell, dy * cell) - Vector2(cell * 0.5, cell * 0.5), Vector2(cell, cell))
-			draw_rect(rc, Color(0.85, 0.1, 0.1, 0.12 + 0.08 * sin(_art_t * 1.5 + idx)), false, lw)
-	# треснувшая центральная клетка
-	var cr := PackedVector2Array([c + Vector2(-cell * 0.4, -cell * 0.35), c + Vector2(-cell * 0.05, -cell * 0.05), c + Vector2(-cell * 0.25, cell * 0.15), c + Vector2(cell * 0.1, cell * 0.4)])
-	draw_polyline(cr, INK, lw * 1.2, true)
-	# осколки
-	for k in 6:
-		var a := TAU * float(k) / 6.0 + 0.4
-		var off := Vector2(cos(a), sin(a)) * u * (0.18 + 0.12 * t)
-		var p := c + off + Vector2(0, sin(_art_t * 1.2 + k) * u * 0.01)
-		_poly(p, u * 0.03, 4, a + _art_t * 0.2, Color("#D9A400"), lw, 0.5 * t)
-	_sym(c + Vector2(0.0, -cell * 2.0), "экзамен сдан", int(u * 0.1), Color(INK, 0.55), t)
+			var shrink: float = 1.0 - local * 0.75
+			var fade: float = 1.0 - local * 0.85
+			var rc_size: float = cell * shrink
+			var rc := Rect2(c + Vector2(dx * cell, dy * cell) - Vector2(rc_size * 0.5, rc_size * 0.5), Vector2(rc_size, rc_size))
+			draw_rect(rc, Color(0.85, 0.1, 0.1, 0.35 * fade), false, lw)
+			if local > 0.25:
+				var rise: float = (local - 0.25) * u * 0.55
+				var px: float = c.x + dx * cell + sin(_art_t * 2.5 + idx) * 8.0
+				var py: float = c.y + dy * cell - rise
+				_sparkle(Vector2(px, py), 2.6 * fade, Color("#D9A400"), fade)
+	for k in 10:
+		var a := TAU * float(k) / 10.0 + _art_t * 0.6
+		var rad := u * 0.36 * t
+		var pp := c + Vector2(cos(a), sin(a)) * rad + Vector2(0, -_art_t * 18.0 * t)
+		_sparkle(pp, 2.4, Color("#E8590C"), (1.0 - t) * 0.8)
+	_sym(c + Vector2(0.0, -cell * 2.4), "экзамен сдан", int(u * 0.11), Color(INK, 0.55), t)
 
 func _art_boss_golden_defeated(r: Rect2, lw: float) -> void:
 	var u := minf(r.size.x, r.size.y)
 	var c := r.get_center()
 	var t := _ease_out(_art_p)
-	# расколотый гексагон: две половины, слегка раздвинутые
-	var half := u * 0.3 * t
-	for side in [-1.0, 1.0]:
-		var pts := PackedVector2Array()
-		for i in 4:
-			var a := -PI * 0.5 + float(i) * PI / 3.0
-			pts.append(c + Vector2(cos(a), sin(a)) * half + Vector2(side * u * 0.04, 0))
-		draw_colored_polygon(pts, Color("#D62828", 0.25))
-		pts.append(pts[0])
-		draw_polyline(pts, Color(INK, 0.7), lw * 1.2, true)
-	# трещина по центру
-	var cr := PackedVector2Array([c + Vector2(0, -half * 0.9), c + Vector2(-u * 0.03, -half * 0.3), c + Vector2(u * 0.03, half * 0.2), c + Vector2(-u * 0.02, half * 0.8)])
-	draw_polyline(cr, INK, lw * 1.2, true)
-	# потухший φ
-	_sym(c + Vector2(0.0, -u * 0.42), "φ", int(u * 0.12), Color(GOLD, 0.45 * t), t)
-	# осыпающиеся соты
 	for i in 6:
+		var local := _seg(_art_p, float(i) * 0.06, 0.5 + float(i) * 0.04)
+		if local <= 0.0:
+			continue
+		var e := _ease_out_back(local)
 		var a := TAU * float(i) / 6.0 + 0.26
-		var off := Vector2(cos(a), sin(a)) * u * (0.28 + 0.12 * t)
-		var p := c + off + Vector2(0, u * 0.06 * t)
-		_poly(p, u * 0.06, 6, a + _art_t * 0.15, Color("#D62828", 0.35), lw, 0.6 * t)
+		var drift := u * 0.46 * e
+		var p := c + Vector2(cos(a), sin(a)) * drift + Vector2(0, u * 0.05 * sin(_art_t * 1.6 + i))
+		var fr := u * 0.085 * (1.0 - e * 0.35)
+		_poly(p, fr, 6, a + _art_t * 0.35, Color("#D62828"), lw, 1.0 - e * 0.65)
+		if local > 0.4:
+			_sparkle(p + Vector2(0, u * 0.08), 2.2, Color(GOLD), (local - 0.4) * 1.2)
+	_sym(c + Vector2(0.0, -u * 0.42), "φ", int(u * 0.13), Color(GOLD, 0.55 * (1.0 - t * 0.6)), 1.0 - t * 0.5)
+	for k in 8:
+		var a2 := TAU * float(k) / 8.0 + _art_t * 0.4
+		var pr := u * 0.34 * t
+		var pp := c + Vector2(cos(a2), sin(a2)) * pr + Vector2(0, u * 0.12 * sin(_art_t * 2.0 + k))
+		_sparkle(pp, 2.0, Color(GOLD), (1.0 - t) * 0.7)
 
 func _art_boss_limit_defeated(r: Rect2, lw: float) -> void:
 	var u := minf(r.size.x, r.size.y)
 	var c := r.get_center()
 	var t := _ease_out(_art_p)
-	var n := 12
-	# замерший многоугольник
-	_poly(c, u * 0.3 * t, n, 0.0, Color(INK, 0.08), lw * 1.5, t)
-	# потухшие вершины
-	for i in n:
-		var a := TAU * float(i) / float(n)
-		var p := c + Vector2(cos(a), sin(a)) * u * 0.3 * t
-		draw_circle(p, 2.0, Color(INK, 0.35))
-	# трещина
-	var cr := PackedVector2Array([c + Vector2(-u * 0.04, -u * 0.25), c + Vector2(u * 0.03, -u * 0.05), c + Vector2(-u * 0.03, u * 0.1), c + Vector2(u * 0.02, u * 0.25)])
-	draw_polyline(cr, INK, lw * 1.2, true)
-	_sym(c, "π", int(u * 0.16), Color(INK, 0.7), t)
-	_sym(c + Vector2(0.0, -u * 0.42), "n → ∞", int(u * 0.1), Color(GOLD, 0.5 * t), t)
-
+	var sides: int = maxi(3, 36 - int(t * 30.0))
+	_poly(c, u * 0.28 * t, sides, _art_t * 0.05, Color(INK, 0.08), lw * 1.5, t)
+	var ring_p := fposmod(_art_t * 0.4, 1.0)
+	_ring(c, u * 0.28 + u * 0.18 * ring_p, GOLD, (1.0 - ring_p) * 0.5 * t, lw * 1.2)
+	var ring_p2 := fposmod(_art_t * 0.4 + 0.5, 1.0)
+	_ring(c, u * 0.28 + u * 0.18 * ring_p2, GOLD, (1.0 - ring_p2) * 0.35 * t, lw)
+	for i in sides:
+		var a := TAU * float(i) / float(sides)
+		var p := c + Vector2(cos(a), sin(a)) * u * 0.28 * t
+		var pulse := 0.5 + 0.5 * sin(_art_t * 3.0 + i * 0.6)
+		_sparkle(p, 1.8 + 0.8 * pulse, GOLD, 0.7 * t)
+	var pp := _ease_out_back(_seg(_art_p, 0.3, 1.0))
+	_sym(c, "π", int(u * 0.15 * (0.8 + 0.2 * pp)), Color(INK, 0.85), pp)
+	_sym(c + Vector2(0.0, -u * 0.42), "n → ∞", int(u * 0.1), Color(GOLD, 0.45 * (1.0 - t * 0.5)), pp)
+	
 func _speaker_color(sp: String) -> Color:
 	match sp:
 		"π": return Color("1A3A9A")
@@ -840,3 +880,14 @@ func _advance() -> void:
 		_finish()
 	else:
 		_show_panel()
+
+func _sparkle(pos: Vector2, rad: float, col: Color, alpha: float) -> void:
+	if alpha <= 0.0 or rad <= 0.0:
+		return
+	draw_circle(pos, rad, Color(col.r, col.g, col.b, col.a * alpha))
+	draw_circle(pos, rad * 2.2, Color(col.r, col.g, col.b, col.a * alpha * 0.22))
+
+func _ring(pos: Vector2, rad: float, col: Color, alpha: float, w: float) -> void:
+	if alpha <= 0.0 or rad <= 0.0:
+		return
+	draw_arc(pos, rad, 0.0, TAU, 56, Color(col.r, col.g, col.b, col.a * alpha), w, true)
