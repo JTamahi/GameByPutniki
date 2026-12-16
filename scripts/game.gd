@@ -1,6 +1,6 @@
 extends Node2D
 
-const BOSS_WAVE := 5
+const BOSS_WAVE := 2	
 const MAX_STAGE := 3
 const LEVEL_BOSSES = ["boss_square", "boss_golden", "boss_limit"]
 const LEVEL_NAMES = ["Контрольная клетка", "Золотое сечение", "Предел"]

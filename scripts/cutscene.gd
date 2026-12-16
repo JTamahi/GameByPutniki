@@ -16,6 +16,11 @@ var _counter: Label
 var _hint: Label
 var _skip: Button
 var _last_next: int = -1000
+var _speaker_lbl: Label
+var _type_t := 0.0
+var _typing := false
+var _panel_alpha := 1.0
+var _art_t := 0.0
 
 func _ready() -> void:
 	if Game.pending_cutscene.has("story_key"):
@@ -70,6 +75,10 @@ func _build_ui() -> void:
 	_skip.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	_skip.pressed.connect(_finish)
 	add_child(_skip)
+	_speaker_lbl = Label.new()
+	_speaker_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_speaker_lbl.add_theme_font_size_override("font_size", 22)
+	add_child(_speaker_lbl)
 
 func _layout() -> void:
 	var cell: float = size.y / 18.0
@@ -96,21 +105,50 @@ func _layout() -> void:
 	_skip.add_theme_font_size_override("font_size", fs_small)
 	_skip.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	_skip.position = Vector2(cell * 0.6, cell * 0.45)
+	var fs_speaker: int = int(maxf(18.0, size.y / 34.0))
+	_speaker_lbl.add_theme_font_size_override("font_size", fs_speaker)
+	_speaker_lbl.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_speaker_lbl.offset_left = -cell * 6.0
+	_speaker_lbl.offset_right = cell * 6.0
+	_speaker_lbl.offset_top = -size.y * 0.30
+	_speaker_lbl.offset_bottom = -size.y * 0.30 + fs_speaker * 1.6
 
 func _show_panel() -> void:
-	_text.text = _panels[_index].get("text", "")
+	var p: Dictionary = _panels[_index]
+	_text.text = p.get("text", "")
 	_counter.text = "%d / %d" % [_index + 1, _panels.size()]
+	var sp: String = p.get("speaker", "")
+	_speaker_lbl.text = sp
+	_speaker_lbl.visible = sp != ""
+	_speaker_lbl.add_theme_color_override("font_color", _speaker_color(sp))
+	_text.visible_characters = 0
+	_type_t = 0.0
+	_typing = true
+	_panel_alpha = 0.0
+	_art_t = 0.0
 	queue_redraw()
 
 func _on_gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		_next()
+		if _typing:
+			_typing = false
+			_text.visible_characters = -1
+		else:
+			_next()
 	elif event is InputEventScreenTouch and event.pressed:
-		_next()
+		if _typing:
+			_typing = false
+			_text.visible_characters = -1
+		else:
+			_next()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_accept"):
-		_next()
+		if _typing:
+			_typing = false
+			_text.visible_characters = -1
+		else:
+			_next()
 	elif event.is_action_pressed("ui_cancel"):
 		_finish()
 
@@ -151,27 +189,34 @@ func _draw() -> void:
 	if _panels.is_empty():
 		return
 	var art := Rect2(Vector2(cell * 1.2, cell * 1.8), Vector2(size.x - cell * 2.4, size.y * 0.60))
+	var art_local := Rect2(Vector2(-art.size.x * 0.5, -art.size.y * 0.5), art.size)
+	var breath: float = 1.0 + 0.01 * sin(_art_t * 2.0)
+	draw_set_transform(art.get_center(), 0.0, Vector2(breath, breath))
 	match _panels[_index].get("art", ""):
-		"boss_cell": _art_boss_cell(art, lw)
-		"boss_golden": _art_boss_golden(art, lw)
-		"boss_limit": _art_boss_limit(art, lw)
-		"unity": _art_unity(art, lw)
-		"zero": _art_zero(art, lw)
-		"shatter": _art_shatter(art, lw)
-		"memory": _art_memory(art, lw)
-		"edge": _art_edge(art, lw)
-		"exam": _art_exam(art, lw)
-		"grid": _art_grid(art, lw)
-		"glitch": _art_glitch(art, lw)
-		"hives": _art_hives(art, lw)
-		"delta": _art_delta(art, lw)
-		"waves": _art_waves(art, lw)
-		"many_sides": _art_many_sides(art, lw)
-		"circle": _art_circle(art, lw)
-		"constants": _art_constants(art, lw)
-		"formula": _art_formula(art, lw)
-		"whole_page": _art_whole_page(art, lw)
-
+		"unity": _art_unity(art_local, lw)
+		"zero": _art_zero(art_local, lw)
+		"shatter": _art_shatter(art_local, lw)
+		"memory": _art_memory(art_local, lw)
+		"edge": _art_edge(art_local, lw)
+		"exam": _art_exam(art_local, lw)
+		"grid": _art_grid(art_local, lw)
+		"glitch": _art_glitch(art_local, lw)
+		"hives": _art_hives(art_local, lw)
+		"delta": _art_delta(art_local, lw)
+		"waves": _art_waves(art_local, lw)
+		"many_sides": _art_many_sides(art_local, lw)
+		"circle": _art_circle(art_local, lw)
+		"constants": _art_constants(art_local, lw)
+		"formula": _art_formula(art_local, lw)
+		"whole_page": _art_whole_page(art_local, lw)
+		"boss_cell": _art_boss_cell(art_local, lw)
+		"boss_golden": _art_boss_golden(art_local, lw)
+		"boss_limit": _art_boss_limit(art_local, lw)
+		"limit_birth": _art_limit_birth(art_local, lw)
+		"algebra_scatter": _art_algebra_scatter(art_local, lw)
+		"split": _art_split(art_local, lw)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	
 func _sym(pos: Vector2, ch: String, fs: int, col: Color) -> void:
 	var w: float = _font.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	draw_string(_font, Vector2(pos.x - w * 0.5, pos.y + fs * 0.35), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
@@ -187,14 +232,17 @@ func _poly(c: Vector2, rad: float, n: int, rot: float, fill: Color, lw: float) -
 
 func _art_unity(r: Rect2, lw: float) -> void:
 	var c: Vector2 = r.get_center()
-	var rad: float = minf(r.size.x, r.size.y) * 0.36
-	draw_arc(c, rad, 0.0, TAU, 64, INK, lw * 1.5, true)
-	_sym(c, "π", int(rad * 0.7), INK)
-	var fs: int = int(rad * 0.34)
-	_sym(c + Vector2(-rad * 0.62, -rad * 0.5), "e", fs, INK)
-	_sym(c + Vector2(rad * 0.62, -rad * 0.5), "i", fs, INK)
-	_sym(c + Vector2(-rad * 0.62, rad * 0.55), "1", fs, INK)
-	_sym(c + Vector2(rad * 0.62, rad * 0.55), "0", fs, INK)
+	var rad: float = minf(r.size.x, r.size.y) * 0.30
+	# Окружность
+	draw_arc(c, rad, 0.0, TAU, 64, INK, lw * 1.8, true)
+	# Диаметр d — горизонтальная линия через центр
+	draw_line(c - Vector2(rad, 0), c + Vector2(rad, 0), Color(INK, 0.45), lw * 1.2, true)
+	# Выделенная дуга сверху — длина окружности C
+	draw_arc(c, rad, -PI * 0.85, -PI * 0.15, 32, GOLD, lw * 2.4, true)
+	# Подписи
+	_sym(c + Vector2(0.0, rad * 0.22), "d", int(rad * 0.28), Color(INK, 0.65))
+	_sym(c + Vector2(0.0, -rad * 1.15), "C", int(rad * 0.32), GOLD)
+	_sym(c + Vector2(0.0, rad * 1.3), "π = C/d", int(rad * 0.34), INK)
 
 func _art_zero(r: Rect2, lw: float) -> void:
 	var fr := [Vector2(0.05, 0.5), Vector2(0.2, 0.35), Vector2(0.32, 0.6), Vector2(0.45, 0.4), Vector2(0.58, 0.62), Vector2(0.7, 0.38), Vector2(0.85, 0.58), Vector2(0.97, 0.45)]
@@ -447,3 +495,56 @@ func _art_boss_limit(r: Rect2, lw: float) -> void:
 	draw_arc(c, u * 0.34, 0.0, TAU, 64, Color(GOLD, 0.55), lw * 1.6, true)
 	_sym(c, "π", int(u * 0.18), INK)
 	_sym(c + Vector2(0.0, -u * 0.42), "n → ∞", int(u * 0.1), GOLD)
+
+func _speaker_color(sp: String) -> Color:
+	match sp:
+		"π": return Color("1A3A9A")
+		"x", "Δ": return Color("2E9E2E")
+		"i": return Color("5A3FD6")
+		"Контрольная клетка", "Золотое сечение", "Предел": return Color("D62828")
+		_: return Color("5A6480")
+		
+func _process(delta: float) -> void:
+	_art_t += delta
+	if _typing:
+		_type_t += delta
+		var total: int = _text.text.length()
+		var shown: int = int(_type_t * 60.0)
+		_text.visible_characters = mini(shown, total)
+		if _text.visible_characters >= total:
+			_typing = false
+			_text.visible_characters = -1
+	if _panel_alpha < 1.0:
+		_panel_alpha = minf(1.0, _panel_alpha + delta * 3.0)
+		_text.modulate.a = _panel_alpha
+		_speaker_lbl.modulate.a = _panel_alpha
+	queue_redraw()
+
+func _art_limit_birth(r: Rect2, lw: float) -> void:
+	var u: float = minf(r.size.x, r.size.y)
+	var c: Vector2 = r.get_center()
+	for g in 3:
+		_poly(c, u * (0.30 - float(g) * 0.05), 6 + g * 4, float(g) * 0.2, Color(INK, 0.08), lw)
+	_sym(c + Vector2(0.0, -u * 0.42), "n → ∞", int(u * 0.12), GOLD)
+
+func _art_algebra_scatter(r: Rect2, lw: float) -> void:
+	var u: float = minf(r.size.x, r.size.y)
+	var faded := Color(INK, 0.25)
+	var fs: int = int(u * 0.14)
+	_sym(r.position + Vector2(r.size.x * 0.15, r.size.y * 0.25), "x", fs, faded)
+	_sym(r.position + Vector2(r.size.x * 0.85, r.size.y * 0.2), "y", fs, faded)
+	_sym(r.position + Vector2(r.size.x * 0.12, r.size.y * 0.75), "Σ", fs, faded)
+	_sym(r.position + Vector2(r.size.x * 0.88, r.size.y * 0.7), "Δ", fs, faded)
+	_sym(r.position + Vector2(r.size.x * 0.5, r.size.y * 0.12), "Γ", fs, faded)
+	_sym(r.get_center(), "π", int(u * 0.4), INK)
+
+func _art_split(r: Rect2, lw: float) -> void:
+	var u: float = minf(r.size.x, r.size.y)
+	var c: Vector2 = r.get_center()
+	var pts := PackedVector2Array()
+	for i in 33:
+		var t: float = float(i) / 32.0
+		pts.append(c + Vector2((t - 0.5) * u * 0.8, (t - 0.5) * u * 0.1 * sin(t * TAU * 3.0)))
+	draw_polyline(pts, INK, lw * 1.5, true)
+	_sym(c + Vector2(-u * 0.25, -u * 0.2), "x", int(u * 0.12), Color(INK, 0.4))
+	_sym(c + Vector2(u * 0.25, -u * 0.2), "Δ", int(u * 0.12), Color(INK, 0.4))

@@ -61,6 +61,7 @@ var turn_speed := 7.0
 var spawn_t := 0.0
 var spawn_total := 0.0
 var _spawn_pts := PackedVector2Array()
+var _spawn_active := false
 
 func _ready():
 	collision_layer = 2
@@ -112,16 +113,27 @@ func _build_shape():
 		pts.append(Vector2(cos(a), sin(a)) * radius)
 	fill.polygon = pts
 	fill.color = color
+	if not _spawn_active:
+		_spawn_pts = pts
+	if outline and is_instance_valid(outline):
+		body.remove_child(outline)
+		outline.queue_free()
+	outline = Line2D.new()
 	outline.points = pts
+	outline.closed = true
 	outline.width = OUTLINE.get(kind, 2.0)
+	outline.default_color = INK
+	body.add_child(outline)
 
 func _physics_process(delta):
-	if spawn_t > 0.0:
-		spawn_t -= delta
-	if spawn_t > 0.0:
-		_spawn_step()
-		return
-	_spawn_done()
+	if _spawn_active:
+		if spawn_t > 0.0:
+			spawn_t -= delta
+		if spawn_t > 0.0:
+			_spawn_step()
+			return
+		_spawn_active = false
+		_spawn_done()
 	if contact_cd > 0:
 		contact_cd -= delta
 	if player and is_instance_valid(player):
@@ -161,6 +173,7 @@ func _physics_process(delta):
 		fill.color = color
 
 func _begin_spawn(t: float):
+	_spawn_active = true
 	spawn_total = t
 	spawn_t = t
 	set_deferred("monitorable", false)
