@@ -1,7 +1,7 @@
 extends Control
 
 const GLYPHS := ["π", "Σ", "Δ", "∞", "λ", "θ", "μ", "ω"]
-const CHAPTERS := ["I. Кромка листа", "II. Сгиб", "III. Окрестность"]
+const CHAPTERS := ["I. Кромка", "II. Окрестность", "III. Предел"]
 const BOSSES := ["Контрольная клетка", "Золотое сечение", "Предел"]
 
 var stamp: Control
