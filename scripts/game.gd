@@ -73,6 +73,11 @@ func _ready():
 		run_credits = int(Game.carry.get("run_credits", 0))
 		kills = int(Game.carry.get("kills", 0))
 		time = float(Game.carry.get("time", 0.0))
+		dmg_dealt = float(Game.carry.get("dealt", 0.0))
+		dmg_taken = float(Game.carry.get("taken", 0.0))
+		shots = int(Game.carry.get("shots", 0))
+		crit_hits = int(Game.carry.get("crits", 0))
+		picked = Game.carry.get("picked", {}).duplicate()
 		stats = Game.carry.get("stats", stats).duplicate()
 		_resume_hp = float(Game.carry.get("player_hp", -1.0))
 		Game.carry = {}
@@ -399,6 +404,8 @@ func apply_upgrade(id: String):
 func _wave_complete():
 	if stage_done:
 		return
+	if not (mode == "level" and wave >= BOSS_WAVE):
+		_heal_after_wave()
 	if mode == "level" and wave == BOSS_WAVE - 1:
 		stage_done = true
 		_save_carry_for_boss()
@@ -424,6 +431,10 @@ func _wave_complete():
 	if hud: hud.banner("Волна %d пройдена" % wave)
 	between_waves = 2.5
 
+func _heal_after_wave() -> void:
+	if is_instance_valid(player):
+		player.heal(player.max_hp * 0.15)
+
 func _hp_wave() -> int:
 	return wave + (stage - 1) * 4
 
@@ -431,9 +442,13 @@ func _finish_run():
 	if not running: return
 	running = false
 	get_tree().paused = false
-	Game.record_run(score, wave, run_credits, true, scene_file_path)
+	_record(true)
 	get_tree().change_scene_to_file("res://scenes/GameOver.tscn")
-	
+
+func _record(won := false) -> void:
+	Game.record_run(score, wave, run_credits, won, scene_file_path)
+	Game.last_run["stats"] = {"time": time, "kills": kills, "dealt": dmg_dealt, "taken": dmg_taken, "shots": shots}
+
 func _advance_story():
 	if not running:
 		return
@@ -441,7 +456,7 @@ func _advance_story():
 	get_tree().paused = false
 
 	if stage < MAX_STAGE:
-		Game.record_run(score, wave, run_credits, true, scene_file_path)
+		_record(true)
 		Game.last_run["next_scene"] = "res://scenes/Level%d.tscn" % (stage + 1)
 		Game.pending_cutscene = {
 			"story_key": "after_level%d" % stage,
@@ -449,7 +464,7 @@ func _advance_story():
 		}
 		get_tree().change_scene_to_file("res://scenes/Cutscene.tscn")
 	else:
-		Game.record_run(score, wave, run_credits, true, scene_file_path)
+		_record(true)
 		Game.last_run["final"] = true
 		Game.pending_cutscene = {
 			"story_key": "finale",
@@ -468,6 +483,11 @@ func _save_carry_for_boss():
 		"run_credits": run_credits,
 		"kills": kills,
 		"time": time,
+		"dealt": dmg_dealt,
+		"taken": dmg_taken,
+		"shots": shots,
+		"crits": crit_hits,
+		"picked": picked.duplicate(),
 		"stats": stats.duplicate(),
 		"player_hp": player.hp if is_instance_valid(player) else 0.0,
 	}
@@ -518,7 +538,7 @@ func _on_player_died():
 	Music.stop()
 	_explode(player.global_position, UI.CYAN, 30)
 	player.queue_free()
-	Game.record_run(score, wave, run_credits, false, scene_file_path)
+	_record(false)
 	get_tree().paused = false
 	get_tree().create_timer(1.0).timeout.connect(func(): get_tree().change_scene_to_file("res://scenes/GameOver.tscn"))
 
@@ -570,10 +590,10 @@ func _exit_tree():
 	Engine.time_scale = 1.0
 
 func quit_to_menu():
-	get_tree().paused = false
 	Game.stage = 1
 	Game.carry = {}
-	get_tree().change_scene_to_file("res://scenes/MainMenu.tscn")
+	running = false
+	UI.ink_to_scene("res://scenes/MainMenu.tscn")
 	
 func _is_boss_wave(n: int) -> bool:
 	if mode == "level": return n == BOSS_WAVE
