@@ -1,6 +1,6 @@
 extends Node2D
 
-const BOSS_WAVE := 2	
+const BOSS_WAVE := 1
 const MAX_STAGE := 3
 const LEVEL_BOSSES = ["boss_square", "boss_golden", "boss_limit"]
 const LEVEL_NAMES = ["Контрольная клетка", "Золотое сечение", "Предел"]
@@ -407,14 +407,16 @@ func _advance_story():
 	get_tree().paused = false
 
 	if stage < MAX_STAGE:
-		var key: String = "after_level%d" % stage
+		Game.record_run(score, wave, run_credits, true, scene_file_path)
+		Game.last_run["next_scene"] = "res://scenes/Level%d.tscn" % (stage + 1)
 		Game.pending_cutscene = {
-			"story_key": key,
-			"next_scene": "res://scenes/Level%d.tscn" % (stage + 1)
+			"story_key": "after_level%d" % stage,
+			"next_scene": "res://scenes/GameOver.tscn"
 		}
 		get_tree().change_scene_to_file("res://scenes/Cutscene.tscn")
 	else:
 		Game.record_run(score, wave, run_credits, true, scene_file_path)
+		Game.last_run["final"] = true
 		Game.pending_cutscene = {
 			"story_key": "finale",
 			"next_scene": "res://scenes/GameOver.tscn"
