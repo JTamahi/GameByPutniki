@@ -21,6 +21,9 @@ var lvl_hint: Label
 var UPG_COL := {"dmg": UI.RED, "rate": UI.AMBER, "multi": UI.VIOLET, "speed": UI.GREEN, "hp": UI.GREEN, "magnet": UI.CYAN, "pierce": UI.MAGENTA, "crit": UI.AMBER}
 var UPG_GLYPH := {"dmg": "Δ", "rate": "λ", "multi": "Σ", "speed": "ω", "hp": "+", "magnet": "μ", "pierce": "θ", "crit": "π"}
 var settings_menu: VBoxContainer
+var pause_card: Control
+var count_lbl: Label
+var count_chip: Control
 var bestiary_page
 
 func _ready():
@@ -86,6 +89,20 @@ func _build():
 	banner_lbl.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	banner_lbl.offset_top = 120
 	banner_lbl.modulate.a = 0
+	count_chip = PanelContainer.new()
+	count_chip.add_theme_stylebox_override("panel", UI._sb(Color(1, 1, 1, 0.96), UI.CYAN, 3, 40))
+	count_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(count_chip)
+	count_chip.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	count_chip.offset_left = -40
+	count_chip.offset_right = 40
+	count_chip.offset_top = 150
+	count_chip.offset_bottom = 230
+	count_chip.modulate.a = 0.0
+	count_lbl = UI.label("", 52, UI.MAGENTA)
+	count_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	count_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	count_chip.add_child(count_lbl)
 
 	level_panel = _overlay(); level_panel.visible = false; root.add_child(level_panel)
 	var lv = VBoxContainer.new()
@@ -106,6 +123,7 @@ func _build():
 	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	pause_panel.add_child(cc)
 	var card = PanelContainer.new()
+	pause_card = card
 	card.add_theme_stylebox_override("panel", UI._sb(Color(1, 1, 1, 0.97), UI.ca(UI.CYAN, 0.5), 2, 18))
 	cc.add_child(card)
 	var box = VBoxContainer.new()
@@ -124,8 +142,8 @@ func _build():
 	psub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	left.add_child(psub)
 	left.add_child(UI.primary_button("Продолжить", func(): game.toggle_pause()))
-	left.add_child(UI.button("Настройки", func(): _pause_page(true)))
-	left.add_child(UI.button("Справочник", _open_bestiary))
+	left.add_child(UI.button("Настройки", func(): UI.peel(func(): _pause_page(true), true)))
+	left.add_child(UI.button("Справочник", func(): UI.peel(_open_bestiary, true)))
 	left.add_child(UI.button("В меню", func(): game.quit_to_menu()))
 	pause_menu.add_child(VSeparator.new())
 	stats_box = VBoxContainer.new()
@@ -139,7 +157,7 @@ func _build():
 	box.add_child(settings_menu)
 	settings_menu.add_child(UI.title("НАСТРОЙКИ", 36))
 	UI.build_settings(settings_menu)
-	settings_menu.add_child(UI.button("Назад", func(): _pause_page(false)))
+	settings_menu.add_child(UI.button("Назад", func(): UI.peel(func(): _pause_page(false), false)))
 
 func _open_bestiary():
 	if is_instance_valid(bestiary_page):
@@ -148,17 +166,14 @@ func _open_bestiary():
 	bestiary_page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	bestiary_page.set("on_back", _close_bestiary)
 	pause_panel.add_child(bestiary_page)
-	bestiary_page.modulate.a = 0.0
-	create_tween().tween_property(bestiary_page, "modulate:a", 1.0, 0.2)
 
 func _close_bestiary():
-	if not is_instance_valid(bestiary_page):
-		return
-	var p = bestiary_page
+	UI.peel(_drop_bestiary, false)
+
+func _drop_bestiary():
+	if is_instance_valid(bestiary_page):
+		bestiary_page.queue_free()
 	bestiary_page = null
-	var tw := create_tween()
-	tw.tween_property(p, "modulate:a", 0.0, 0.15)
-	tw.tween_callback(p.queue_free)
 
 func _pause_page(settings: bool):
 	pause_menu.visible = not settings
@@ -281,7 +296,47 @@ func show_pause(v: bool):
 		bestiary_page = null
 	_pause_page(false)
 	pause_panel.visible = v
-	if v: _fill_pause_stats()
+	if v:
+		_fill_pause_stats()
+		_pause_in()
+
+func _pause_in():
+	pause_panel.modulate.a = 0.0
+	pause_card.rotation = 0.0
+	pause_card.scale = Vector2.ONE
+	pause_card.modulate.a = 1.0
+	await get_tree().process_frame
+	pause_card.pivot_offset = pause_card.size * 0.5
+	pause_card.rotation = -0.06
+	pause_card.scale = Vector2(0.9, 0.9)
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(pause_panel, "modulate:a", 1.0, 0.18)
+	tw.tween_property(pause_card, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(pause_card, "rotation", 0.0, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.finished.connect(func(): UI.reset_buttons(pause_card))
+
+func resume_anim():
+	if is_instance_valid(bestiary_page):
+		bestiary_page.queue_free()
+		bestiary_page = null
+	var t1 := create_tween().set_parallel(true)
+	t1.tween_property(pause_card, "scale", Vector2(0.7, 0.7), 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	t1.tween_property(pause_card, "rotation", 0.18, 0.2)
+	t1.tween_property(pause_panel, "modulate:a", 0.0, 0.25)
+	await t1.finished
+	pause_panel.visible = false
+	count_chip.pivot_offset = Vector2(40, 40)
+	for n in [3, 2, 1]:
+		count_lbl.text = str(n)
+		count_chip.scale = Vector2(1.4, 1.4)
+		count_chip.modulate.a = 1.0
+		Sfx.play("click", 0.4)
+		var t2 := create_tween().set_parallel(true)
+		t2.tween_property(count_chip, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		await get_tree().create_timer(0.3).timeout
+	var t3 := create_tween()
+	t3.tween_property(count_chip, "modulate:a", 0.0, 0.12)
+	await t3.finished
 
 func show_boss(n: String, hp, maxhp):
 	boss_name_lbl.text = n

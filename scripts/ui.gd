@@ -1081,7 +1081,9 @@ func ink_to_scene(path: String) -> void:
 	var tw := layer.create_tween()
 	tw.tween_method(func(v: float): mat.set_shader_parameter("fall", v), 0.0, 1.0, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_method(func(v: float): mat.set_shader_parameter("grow", v), 0.0, 1.0, 1.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	tw.tween_callback(func(): get_tree().change_scene_to_file(path))
+	tw.tween_callback(func():
+		get_tree().paused = false
+		get_tree().change_scene_to_file(path))
 	tw.tween_interval(0.25)
 	tw.tween_method(func(v: float): mat.set_shader_parameter("drain", v), 0.0, 1.0, 1.1).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_callback(func():
@@ -1126,3 +1128,66 @@ func turn_to_scene(path: String, forward := true) -> void:
 	tw.tween_callback(func():
 		layer.queue_free()
 		_flipping = false)
+
+func peel(swap: Callable, forward := true) -> void:
+	if _flipping or _inking:
+		return
+	_flipping = true
+	reset_buttons(get_tree().root)
+	await RenderingServer.frame_post_draw
+	var vp := get_viewport()
+	var vsize := vp.get_visible_rect().size
+	var tex := ImageTexture.create_from_image(vp.get_texture().get_image())
+	var layer := CanvasLayer.new()
+	layer.layer = 100
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	get_tree().root.add_child(layer)
+	var rect := ColorRect.new()
+	rect.mouse_filter = Control.MOUSE_FILTER_STOP
+	layer.add_child(rect)
+	rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var phi := -0.2 if forward else 0.2
+	var radius := 55.0
+	var axis := Vector2(cos(phi), sin(phi))
+	var dots := [0.0, vsize.x * axis.x, vsize.y * axis.y, vsize.x * axis.x + vsize.y * axis.y]
+	var c_far: float = dots.max() + 14.0
+	var c_gone: float = dots.min() - (radius + 60.0)
+	var mat := ShaderMaterial.new()
+	mat.shader = _get_flip_shader()
+	mat.set_shader_parameter("leaf_tex", tex)
+	mat.set_shader_parameter("size", vsize)
+	mat.set_shader_parameter("r", radius)
+	mat.set_shader_parameter("phi", phi)
+	mat.set_shader_parameter("flip", 0.0 if forward else 1.0)
+	mat.set_shader_parameter("c", c_far)
+	rect.material = mat
+	swap.call()
+	reset_buttons(get_tree().root)
+	await RenderingServer.frame_post_draw
+	var tw := layer.create_tween()
+	tw.tween_method(func(v: float): mat.set_shader_parameter("c", v), c_far, c_gone, 0.75).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_callback(func():
+		reset_buttons(get_tree().root)
+		layer.queue_free()
+		_flipping = false)
+
+func reset_buttons(n: Node) -> void:
+	if n is Button:
+		var b := n as Button
+		for key in ["scale_tw", "press_tw", "fade_tw"]:
+			if b.has_meta(key):
+				var old = b.get_meta(key)
+				if old is Tween and old.is_valid():
+					old.kill()
+		b.scale = Vector2.ONE
+		b.rotation = 0.0
+		b.release_focus()
+		if b.material is ShaderMaterial:
+			(b.material as ShaderMaterial).set_shader_parameter("fade", 0.0)
+			(b.material as ShaderMaterial).set_shader_parameter("grow", 0.0)
+		for ch in b.get_children():
+			for d in ch.get_children():
+				if d is TextureRect:
+					d.modulate.a = 0.0
+	for c in n.get_children():
+		reset_buttons(c)
