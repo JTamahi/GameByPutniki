@@ -120,55 +120,91 @@ func slider(value: float, cb: Callable) -> HSlider:
 	return s
 
 func build_settings(v: Container):
-	v.add_child(label("Музыка", 18, DIM))
-	v.add_child(slider(Game.settings.music_vol, func(val):
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(560, 0)
+	v.add_child(card)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 10)
+	card.add_child(box)
+
+	_section(box, "ЗВУК")
+	_slider_row(box, "Музыка", float(Game.settings.music_vol), func(val):
 		Game.settings.music_vol = val
 		Sfx.apply_volumes()
 		Music.apply_volume()
-		Game.save_game()))
-	v.add_child(label("Звуки", 18, DIM))
-	v.add_child(slider(Game.settings.sfx_vol, func(val):
+		Game.save_game())
+	_slider_row(box, "Звуки", float(Game.settings.sfx_vol), func(val):
 		Game.settings.sfx_vol = val
 		Sfx.play("click", 1.0)
-		Game.save_game()))
-	var sh = button("", func(): pass)
-	sh.custom_minimum_size = Vector2(340, 54)
-	sh.clip_text = true
-	sh.text = "Тряска экрана: " + ("ВКЛ" if Game.settings.shake else "ВЫКЛ")
+		Game.save_game())
+
+	_section(box, "ЭКРАН")
+	var sh := button("", func(): pass)
+	sh.custom_minimum_size = Vector2(150, 44)
+	sh.text = "ВКЛ" if Game.settings.shake else "ВЫКЛ"
 	sh.pressed.connect(_toggle_shake.bind(sh))
-	v.add_child(sh)
-	v.add_child(label("Джойстик", 18, DIM))
-	var jrow = HBoxContainer.new()
-	jrow.add_theme_constant_override("separation", 4)
-	jrow.alignment = BoxContainer.ALIGNMENT_CENTER
-	v.add_child(jrow)
-	var jside = button("", func(): pass)
-	jside.custom_minimum_size = Vector2(168, 54)
-	jside.clip_text = true
+	_row(box, "Тряска экрана", sh)
+
+	_section(box, "УПРАВЛЕНИЕ")
+	var jrow := HBoxContainer.new()
+	jrow.add_theme_constant_override("separation", 8)
+	jrow.alignment = BoxContainer.ALIGNMENT_END
+	var jside := button("", func(): pass)
+	jside.custom_minimum_size = Vector2(150, 44)
 	jside.text = _joy_side_text()
 	jside.pressed.connect(_toggle_joy_side.bind(jside))
 	jrow.add_child(jside)
-	var jmode = button("", func(): pass)
-	jmode.custom_minimum_size = Vector2(168, 54)
-	jmode.clip_text = true
+	var jmode := button("", func(): pass)
+	jmode.custom_minimum_size = Vector2(150, 44)
 	jmode.text = _joy_mode_text()
 	jmode.pressed.connect(_toggle_joy_mode.bind(jmode))
 	jrow.add_child(jmode)
-	v.add_child(label("Размер джойстика", 18, DIM))
-	var jsz = slider(1.0, func(val):
+	_row(box, "Джойстик", jrow)
+	_slider_row(box, "Размер джойстика", float(Game.settings.joy_size), func(val):
 		Game.settings.joy_size = val
-		_joy_apply())
-	jsz.min_value = 0.6
-	jsz.max_value = 1.6
-	jsz.step = 0.1
-	jsz.value = float(Game.settings.joy_size)
-	v.add_child(jsz)
+		_joy_apply(), 0.6, 1.6, 0.1, false)
+
+func _section(parent: Container, text: String) -> void:
+	parent.add_child(label(text, 15, CYAN))
+	parent.add_child(HSeparator.new())
+
+func _row(parent: Container, name: String, ctrl: Control, val_lbl: Label = null) -> void:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 16)
+	var l := label(name, 19)
+	l.custom_minimum_size = Vector2(190, 0)
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(l)
+	ctrl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ctrl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(ctrl)
+	if val_lbl:
+		val_lbl.custom_minimum_size = Vector2(56, 0)
+		val_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(val_lbl)
+	parent.add_child(h)
+
+func _slider_row(parent: Container, name: String, value: float, cb: Callable, lo := 0.0, hi := 1.0, st := 0.05, pct := true) -> void:
+	var vl := label("", 18, DIM)
+	vl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var fmt := func(x: float) -> String:
+		return ("%d%%" % int(round(x * 100.0))) if pct else ("%.1f×" % x)
+	var s := slider(value, func(x):
+		vl.text = fmt.call(x)
+		cb.call(x))
+	s.min_value = lo
+	s.max_value = hi
+	s.step = st
+	s.set_value_no_signal(value)
+	s.custom_minimum_size = Vector2(240, 28)
+	vl.text = fmt.call(value)
+	_row(parent, name, s, vl)
 
 const DIFF_NAMES = ["Лёгкая", "Нормальная", "Тяжёлая"]
 
 func _toggle_shake(b: Button):
 	Game.settings.shake = not Game.settings.shake
-	b.text = "Тряска экрана: " + ("ВКЛ" if Game.settings.shake else "ВЫКЛ")
+	b.text = "ВКЛ" if Game.settings.shake else "ВЫКЛ"
 	Game.save_game()
 
 func diff_picker() -> Control:
