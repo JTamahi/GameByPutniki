@@ -125,6 +125,7 @@ func _show_story_levels():
 	var panel = Control.new()
 	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(panel)
+	story_panel = panel
 
 	var bg = ColorRect.new()
 	bg.color = UI.BG
@@ -159,8 +160,10 @@ func _show_story_levels():
 		var n = i + 1
 		var ch = chapters[i]
 		row.add_child(UI.card(ch[0], ch[1], ch[2], func(): _start_story_level(n), Vector2(340, 260), ch[3]))
-
-	v.add_child(UI.button("НАЗАД", func(): panel.queue_free(); _show_modes()))
+		
+	var back := UI.button("НАЗАД", func(): UI.crumple_flip(func(): return modes_panel, false, _show_modes_under, _drop_story))
+	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(back)
 
 func _hide_modes():
 	modes_panel.visible = false
@@ -175,6 +178,15 @@ func _close_story(panel: Control):
 func _open_story_under():
 	_show_story_levels()
 	modes_panel.visible = true
+
+func _show_modes_under():
+	modes_panel.visible = true
+
+func _drop_story():
+	if is_instance_valid(story_panel):
+		story_panel.visible = false
+		story_panel.queue_free()
+	story_panel = null
 
 func _start_story_level(level: int):
 	var key: String = ""
