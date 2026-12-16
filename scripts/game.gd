@@ -253,7 +253,7 @@ func _no_enemies() -> bool:
 	return true
 
 func _max_alive() -> int:
-	return int(clampf(30.0 + wave * 3.0, 30.0, 60.0))
+	return int(clampf(30.0 + wave * 3.0, 30.0, 120.0))
 
 func _count_kind(k: String) -> int:
 	var c = 0
@@ -281,7 +281,7 @@ func _spawn_enemy() -> bool:
 	if alive_enemies >= _max_alive():
 		return false
 	var kind = _pick_kind()
-	var n := randi_range(2, 3) if kind == "tri_pink" else 1
+	var n := 1
 	var base_pos := _spawn_pos()
 	for i in n:
 		if i > 0 and (alive_enemies >= _max_alive() or _count_kind("tri_pink") >= 25):
