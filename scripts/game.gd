@@ -121,7 +121,7 @@ func _init_stats():
 	stats = {
 		"hp": 100 + p.hp * 20,
 		"speed": 260 + p.speed * 18,
-		"damage": 10 + p.damage * 3,
+		"damage": 100 + p.damage * 3,
 		"fire_interval": maxf(0.12, 0.45 - p.firerate * 0.05),
 		"multishot": 1, "pierce": 0, "crit": 0.05,
 		"magnet": 140 + p.magnet * 30,

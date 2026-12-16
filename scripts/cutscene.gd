@@ -132,7 +132,6 @@ func _show_panel() -> void:
 	_art_p = 0.0
 	_exiting = false
 	_exit_t = 0.0
-	modulate.a = 0.0
 	queue_redraw()
 
 func _on_gui_input(event: InputEvent) -> void:
@@ -208,6 +207,10 @@ func _draw() -> void:
 		"limit_birth": _art_limit_birth(art_local, lw)
 		"algebra_scatter": _art_algebra_scatter(art_local, lw)
 		"split": _art_split(art_local, lw)
+		"boss_cell_defeated": _art_boss_cell_defeated(art_local, lw)
+		"boss_golden_defeated": _art_boss_golden_defeated(art_local, lw)
+		"boss_limit_defeated": _art_boss_limit_defeated(art_local, lw)
+		
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 func _art_unity(r: Rect2, lw: float) -> void:
@@ -243,7 +246,7 @@ func _art_zero(r: Rect2, lw: float) -> void:
 	var pts := PackedVector2Array()
 	var full := int(floor(prog))
 	for i in mini(full + 1, fr.size()):
-		var jitter := Vector2(0.0, sin(_art_t * 14.0 + float(i) * 1.7) * r.size.y * 0.008)
+		var jitter := Vector2(0.0, sin(_art_t * 2.5 + float(i) * 1.7) * r.size.y * 0.003)
 		pts.append(r.position + Vector2(fr[i].x * r.size.x, fr[i].y * r.size.y) + jitter)
 	if full < fr.size() - 1:
 		var f := prog - float(full)
@@ -252,11 +255,10 @@ func _art_zero(r: Rect2, lw: float) -> void:
 		pts.append(a.lerp(b, clampf(f, 0.0, 1.0)))
 	if pts.size() >= 2:
 		draw_polyline(pts, INK, lw * 1.6, true)
-		draw_circle(pts[pts.size() - 1], 4.0 + 2.0 * sin(_art_t * 10.0), Color(RED, 0.7))
+		draw_circle(pts[pts.size() - 1], 3.5 + 0.8 * sin(_art_t * 3.0), Color(RED, 0.7))
 	var tp := _seg(_art_p, 0.55, 1.0)
 	if tp > 0.0:
-		var shake := Vector2(sin(_art_t * 40.0), cos(_art_t * 33.0)) * 2.5 * tp
-		_sym(r.get_center() + Vector2(0.0, -r.size.y * 0.22) + shake, "x ÷ 0", int(r.size.y * 0.2), RED, tp)
+		_sym(r.get_center() + Vector2(0.0, -r.size.y * 0.22), "x ÷ 0", int(r.size.y * 0.2), RED, tp)
 
 func _art_shatter(r: Rect2, lw: float) -> void:
 	var u: float = minf(r.size.x, r.size.y)
@@ -268,9 +270,6 @@ func _art_shatter(r: Rect2, lw: float) -> void:
 		[Vector2(0.85, 0.72), 0.1, 3, 0.5, Color("#E64980")],
 	]
 	var center := r.get_center()
-	var flash := _seg(_art_p, 0.0, 0.35)
-	if flash > 0.0 and flash < 1.0:
-		draw_arc(center, u * 0.5 * flash, 0.0, TAU, 48, Color(INK, 0.25 * (1.0 - flash)), lw * 2.0, true)
 	for i in pieces.size():
 		var p = pieces[i]
 		var local := _seg(_art_p, 0.05 + float(i) * 0.08, 0.75 + float(i) * 0.05)
@@ -278,7 +277,7 @@ func _art_shatter(r: Rect2, lw: float) -> void:
 		var target := r.position + Vector2(r.size.x * p[0].x, r.size.y * p[0].y)
 		var pos := center.lerp(target, e)
 		var rad: float = u * float(p[1]) * (0.6 + 0.4 * e)
-		var rot: float = float(p[3]) + _art_t * 0.4 + (1.0 - e) * 2.0
+		var rot: float = float(p[3]) + _art_t * 0.25 + (1.0 - e) * 2.0
 		_poly(pos, rad, p[2], rot, p[4], lw, clampf(local * 1.5, 0.0, 1.0))
 
 func _art_limit_birth(r: Rect2, lw: float) -> void:
@@ -442,19 +441,19 @@ func _art_glitch(r: Rect2, lw: float) -> void:
 		i += 1
 	var ic := r.position + Vector2(r.size.x * 0.25, r.size.y * 0.5)
 	var fs := int(u * 0.3)
-	var jitter := Vector2(sin(_art_t * 35.0), cos(_art_t * 27.0)) * 3.0 * _art_p
+	var jitter := Vector2(sin(_art_t * 2.0), cos(_art_t * 1.5)) * 1.0 * _art_p
 	_sym(ic + Vector2(-4.0, -3.0) + jitter, "i", fs, Color(RED, 0.55))
 	_sym(ic + Vector2(4.0, 3.0) - jitter, "i", fs, Color(0.2, 0.5, 1.0, 0.55))
 	_sym(ic + jitter * 0.5, "i", fs, INK)
 	for k in 4:
-		var gy := r.position.y + r.size.y * fposmod(_art_t * 0.7 + float(k) * 0.27, 1.0)
-		var gw := r.size.x * (0.2 + 0.15 * sin(_art_t * 3.0 + k))
-		draw_rect(Rect2(r.position.x + r.size.x * 0.05, gy, gw, 2.0), Color(RED if k % 2 == 0 else Color(0.2, 0.5, 1.0), 0.25))
+		var gy := r.position.y + r.size.y * fposmod(_art_t * 0.25 + float(k) * 0.27, 1.0)
+		var gw := r.size.x * (0.2 + 0.1 * sin(_art_t * 1.2 + k))
+		draw_rect(Rect2(r.position.x + r.size.x * 0.05, gy, gw, 2.0), Color(RED if k % 2 == 0 else Color(0.2, 0.5, 1.0), 0.15))
 	var hc := r.position + Vector2(r.size.x * 0.82, r.size.y * 0.52)
 	var hp := _ease_out_back(_seg(_art_p, 0.3, 0.9))
 	if hp > 0.0:
-		_poly(hc, u * 0.26 * hp, 6, _art_t * 0.2, Color("#D62828"), lw * 1.5, hp)
-		_sym(hc + Vector2(0.0, -u * 0.36), "φ", int(u * 0.14 * (0.9 + 0.1 * sin(_art_t * 4.0))), GOLD, hp)
+		_poly(hc, u * 0.26 * hp, 6, _art_t * 0.15, Color("#D62828"), lw * 1.5, hp)
+		_sym(hc + Vector2(0.0, -u * 0.36), "φ", int(u * 0.14 * (0.95 + 0.05 * sin(_art_t * 2.0))), GOLD, hp)
 
 func _art_hives(r: Rect2, lw: float) -> void:
 	var u := minf(r.size.x, r.size.y)
@@ -582,9 +581,9 @@ func _art_formula(r: Rect2, lw: float) -> void:
 	if ring_p > 0.0:
 		draw_arc(c, u * 0.34 * (0.8 + 0.2 * ring_p), 0.0, TAU, 64, Color(GOLD, 0.35 * ring_p), lw * 1.8, true)
 		for k in 3:
-			var a := _art_t * 1.2 + TAU * float(k) / 3.0
+			var a := _art_t * 0.6 + TAU * float(k) / 3.0
 			var sp := c + Vector2(cos(a), sin(a)) * u * 0.34 * (0.8 + 0.2 * ring_p)
-			draw_circle(sp, 3.0 + 1.5 * sin(_art_t * 8.0 + k), Color(GOLD, 0.8 * ring_p))
+			draw_circle(sp, 2.8 + 0.6 * sin(_art_t * 2.0 + k), Color(GOLD, 0.8 * ring_p))
 	var fs := int(u * 0.14)
 	var sup_fs := int(fs * 0.62)
 	var segs := [["e", fs, 0.0], ["(iπ)", sup_fs, -float(fs) * 0.4], [" + 1 = 0", fs, 0.0]]
@@ -614,10 +613,6 @@ func _art_formula(r: Rect2, lw: float) -> void:
 			if vis != "":
 				draw_string(_font, Vector2(cursor, base_y + dy), vis, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, GOLD)
 		cursor += seg_w
-	var sh := fposmod(_art_t * 0.5, 1.0)
-	if sh < 0.25:
-		var sx := c.x - total_w * 0.5 + (sh / 0.25) * total_w
-		draw_line(Vector2(sx, c.y - u * 0.08), Vector2(sx, c.y + u * 0.08), Color(1, 1, 1, 0.25), 2.0)
 
 func _art_whole_page(r: Rect2, lw: float) -> void:
 	var u := minf(r.size.x, r.size.y)
@@ -634,11 +629,6 @@ func _art_whole_page(r: Rect2, lw: float) -> void:
 	if cp > 0.0:
 		draw_arc(c, u * 0.12 * cp, 0.0, TAU, 48, GOLD, lw * 1.5, true)
 		draw_circle(c, u * 0.03 * cp, GOLD)
-		for k in 8:
-			var a := TAU * float(k) / 8.0 + _art_t * 0.5
-			var pr := u * 0.12 + u * 0.08 * fposmod(_art_t * 0.4 + float(k) * 0.13, 1.0)
-			var pp := c + Vector2(cos(a), sin(a)) * pr
-			draw_circle(pp, 2.0, Color(GOLD, 0.6 * (1.0 - fposmod(_art_t * 0.4 + k * 0.13, 1.0))))
 
 func _art_boss_cell(r: Rect2, lw: float) -> void:
 	var u := minf(r.size.x, r.size.y)
@@ -652,10 +642,10 @@ func _art_boss_cell(r: Rect2, lw: float) -> void:
 				continue
 			var rc := Rect2(c + Vector2(dx * cell, dy * cell) - Vector2(cell * 0.5, cell * 0.5), Vector2(cell, cell))
 			var is_center: bool = dx == 0 and dy == 0
-			var pulse := 0.5 + 0.5 * sin(_art_t * 4.0 + float(idx) * 0.5)
+			var pulse := 0.5 + 0.5 * sin(_art_t * 1.5 + float(idx) * 0.5)
 			if is_center:
-				draw_rect(rc, Color(0.9, 0.1, 0.1, 0.18 + 0.14 * pulse))
-			draw_rect(rc, Color(0.85, 0.1, 0.1, 0.6 + 0.3 * pulse), false, lw * 1.2)
+				draw_rect(rc, Color(0.9, 0.1, 0.1, 0.18 + 0.08 * pulse))
+			draw_rect(rc, Color(0.85, 0.1, 0.1, 0.6 + 0.2 * pulse), false, lw * 1.2)
 	var pp := _ease_out_back(_seg(_art_p, 0.3, 0.8))
 	if pp > 0.0:
 		_sym(c, "π", int(cell * 0.7 * (0.7 + 0.3 * pp)), INK, pp)
@@ -703,6 +693,73 @@ func _art_boss_limit(r: Rect2, lw: float) -> void:
 	if pp > 0.0:
 		_sym(c, "π", int(u * 0.18 * (0.75 + 0.25 * pp)), INK, pp)
 		_sym(c + Vector2(0.0, -u * 0.42), "n → ∞", int(u * 0.1 * (0.9 + 0.1 * sin(_art_t * 4.0))), GOLD, pp)
+		
+func _art_boss_cell_defeated(r: Rect2, lw: float) -> void:
+	var u := minf(r.size.x, r.size.y)
+	var c := r.get_center()
+	var cell := u * 0.2
+	var t := _ease_out(_art_p)
+	for dx: int in [-1, 0, 1]:
+		for dy: int in [-1, 0, 1]:
+			var idx: int = (dx + 1) * 3 + (dy + 1)
+			if idx == 5:
+				continue
+			var rc := Rect2(c + Vector2(dx * cell, dy * cell) - Vector2(cell * 0.5, cell * 0.5), Vector2(cell, cell))
+			draw_rect(rc, Color(0.85, 0.1, 0.1, 0.12 + 0.08 * sin(_art_t * 1.5 + idx)), false, lw)
+	# треснувшая центральная клетка
+	var cr := PackedVector2Array([c + Vector2(-cell * 0.4, -cell * 0.35), c + Vector2(-cell * 0.05, -cell * 0.05), c + Vector2(-cell * 0.25, cell * 0.15), c + Vector2(cell * 0.1, cell * 0.4)])
+	draw_polyline(cr, INK, lw * 1.2, true)
+	# осколки
+	for k in 6:
+		var a := TAU * float(k) / 6.0 + 0.4
+		var off := Vector2(cos(a), sin(a)) * u * (0.18 + 0.12 * t)
+		var p := c + off + Vector2(0, sin(_art_t * 1.2 + k) * u * 0.01)
+		_poly(p, u * 0.03, 4, a + _art_t * 0.2, Color("#D9A400"), lw, 0.5 * t)
+	_sym(c + Vector2(0.0, -cell * 2.0), "экзамен сдан", int(u * 0.1), Color(INK, 0.55), t)
+
+func _art_boss_golden_defeated(r: Rect2, lw: float) -> void:
+	var u := minf(r.size.x, r.size.y)
+	var c := r.get_center()
+	var t := _ease_out(_art_p)
+	# расколотый гексагон: две половины, слегка раздвинутые
+	var half := u * 0.3 * t
+	for side in [-1.0, 1.0]:
+		var pts := PackedVector2Array()
+		for i in 4:
+			var a := -PI * 0.5 + float(i) * PI / 3.0
+			pts.append(c + Vector2(cos(a), sin(a)) * half + Vector2(side * u * 0.04, 0))
+		draw_colored_polygon(pts, Color("#D62828", 0.25))
+		pts.append(pts[0])
+		draw_polyline(pts, Color(INK, 0.7), lw * 1.2, true)
+	# трещина по центру
+	var cr := PackedVector2Array([c + Vector2(0, -half * 0.9), c + Vector2(-u * 0.03, -half * 0.3), c + Vector2(u * 0.03, half * 0.2), c + Vector2(-u * 0.02, half * 0.8)])
+	draw_polyline(cr, INK, lw * 1.2, true)
+	# потухший φ
+	_sym(c + Vector2(0.0, -u * 0.42), "φ", int(u * 0.12), Color(GOLD, 0.45 * t), t)
+	# осыпающиеся соты
+	for i in 6:
+		var a := TAU * float(i) / 6.0 + 0.26
+		var off := Vector2(cos(a), sin(a)) * u * (0.28 + 0.12 * t)
+		var p := c + off + Vector2(0, u * 0.06 * t)
+		_poly(p, u * 0.06, 6, a + _art_t * 0.15, Color("#D62828", 0.35), lw, 0.6 * t)
+
+func _art_boss_limit_defeated(r: Rect2, lw: float) -> void:
+	var u := minf(r.size.x, r.size.y)
+	var c := r.get_center()
+	var t := _ease_out(_art_p)
+	var n := 12
+	# замерший многоугольник
+	_poly(c, u * 0.3 * t, n, 0.0, Color(INK, 0.08), lw * 1.5, t)
+	# потухшие вершины
+	for i in n:
+		var a := TAU * float(i) / float(n)
+		var p := c + Vector2(cos(a), sin(a)) * u * 0.3 * t
+		draw_circle(p, 2.0, Color(INK, 0.35))
+	# трещина
+	var cr := PackedVector2Array([c + Vector2(-u * 0.04, -u * 0.25), c + Vector2(u * 0.03, -u * 0.05), c + Vector2(-u * 0.03, u * 0.1), c + Vector2(u * 0.02, u * 0.25)])
+	draw_polyline(cr, INK, lw * 1.2, true)
+	_sym(c, "π", int(u * 0.16), Color(INK, 0.7), t)
+	_sym(c + Vector2(0.0, -u * 0.42), "n → ∞", int(u * 0.1), Color(GOLD, 0.5 * t), t)
 
 func _speaker_color(sp: String) -> Color:
 	match sp:
@@ -714,23 +771,9 @@ func _speaker_color(sp: String) -> Color:
 		
 func _process(delta: float) -> void:
 	_art_t += delta
-	if _exiting:
-		_exit_t += delta * 5.0
-		modulate.a = clampf(1.0 - _exit_t, 0.0, 1.0)
-		if _exit_t >= 1.0:
-			_exiting = false
-			_exit_t = 0.0
-			_index += 1
-			if _index >= _panels.size():
-				_finish()
-			else:
-				_show_panel()
-		queue_redraw()
-		return
 	_art_p = minf(1.0, _art_p + delta / 1.5)
 	if _panel_alpha < 1.0:
 		_panel_alpha = minf(1.0, _panel_alpha + delta * 4.0)
-		modulate.a = _panel_alpha
 	if _typing:
 		_type_t += delta
 		var total: int = _text.text.length()
@@ -788,10 +831,12 @@ func _advance() -> void:
 	if now - _last_next < 120:
 		return
 	_last_next = now
-	if _exiting:
-		return
 	if _typing:
 		_typing = false
 		_text.visible_characters = -1
 		return
-	_begin_exit()
+	_index += 1
+	if _index >= _panels.size():
+		_finish()
+	else:
+		_show_panel()
