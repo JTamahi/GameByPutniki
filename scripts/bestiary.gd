@@ -14,6 +14,9 @@ var bars: Array = []
 var vals: Array = []
 
 var entries: Array = [
+	{"type": "ГЕРОЙ", "name": "π, наш герой", "sides": 3, "color": "1A3A9A", "size": 100, "hero": true, "hp": "100", "spd": "260", "dmg": "10",
+	 "desc": "Герой игры. Сам стреляет в ближайшего врага в радиусе 700 пикселей, вам остаётся только двигаться. Здесь показаны базовые значения: урон героя считается за один выстрел, а у врагов за касание. В сюжетном режиме улучшения Мастерской не действуют, в бесконечном они добавляются к этим цифрам.",
+	 "tip": "Не стойте на месте: герой стреляет сам, а ваша задача не дать себя окружить."},
 	{"type": "ВРАГ", "name": "Квадрат", "sides": 4, "color": "D9A400", "size": 56, "hp": "18", "spd": "110", "dmg": "8",
 	 "desc": "Самый простой противник: молча бежит на героя и бьёт при касании. Опасен числом, а не силой.",
 	 "tip": "Не стойте на месте: отходите по кругу и стреляйте в ближних."},
@@ -162,8 +165,14 @@ func _apply():
 	view.col = col
 	view.rad = e.size
 	view.morph = e.get("morph", false)
+	view.hero = e.get("hero", false)
 	type_lbl.text = e.type
-	type_lbl.add_theme_color_override("font_color", UI.RED if e.type == "БОСС" else UI.DIM)
+	var tc: Color = UI.DIM
+	if e.type == "БОСС":
+		tc = UI.RED
+	elif e.type == "ГЕРОЙ":
+		tc = UI.CYAN
+	type_lbl.add_theme_color_override("font_color", tc)
 	name_lbl.text = e.name
 	desc_lbl.text = e.desc
 	tip_lbl.text = "Совет: " + e.tip
