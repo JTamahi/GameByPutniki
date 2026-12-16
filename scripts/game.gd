@@ -128,7 +128,7 @@ func _init_stats():
 		"fire_interval": maxf(0.12, 0.45 - p.firerate * 0.05),
 		"multishot": 1, "pierce": 0, "crit": 0.05,
 		"magnet": 140 + p.magnet * 30,
-		"bullet_speed": 620,
+		"bullet_speed": 1000,
 		"luck": 1.0 + p.luck * 0.15,
 	}
 
@@ -224,10 +224,6 @@ func _start_wave(n: int):
 	if hud: hud.banner(t)
 	Music.change("boss_open" if _is_boss_wave(n) else "level")
 	Sfx.play("click", 0.6)
-
-func _record(won := false) -> void:
-	Game.record_run(score, wave, run_credits, won, scene_file_path)
-	Game.last_run["stats"] = {"time": time, "kills": kills, "dealt": dmg_dealt, "taken": dmg_taken, "shots": shots}
 
 func _spawn_boss():
 	var e = enemy_scene.instantiate()
@@ -435,7 +431,7 @@ func _finish_run():
 	if not running: return
 	running = false
 	get_tree().paused = false
-	_record(true)
+	Game.record_run(score, wave, run_credits, true, scene_file_path)
 	get_tree().change_scene_to_file("res://scenes/GameOver.tscn")
 	
 func _advance_story():
@@ -445,7 +441,7 @@ func _advance_story():
 	get_tree().paused = false
 
 	if stage < MAX_STAGE:
-		_record(true)
+		Game.record_run(score, wave, run_credits, true, scene_file_path)
 		Game.last_run["next_scene"] = "res://scenes/Level%d.tscn" % (stage + 1)
 		Game.pending_cutscene = {
 			"story_key": "after_level%d" % stage,
@@ -453,7 +449,7 @@ func _advance_story():
 		}
 		get_tree().change_scene_to_file("res://scenes/Cutscene.tscn")
 	else:
-		_record(true)
+		Game.record_run(score, wave, run_credits, true, scene_file_path)
 		Game.last_run["final"] = true
 		Game.pending_cutscene = {
 			"story_key": "finale",
@@ -522,7 +518,7 @@ func _on_player_died():
 	Music.stop()
 	_explode(player.global_position, UI.CYAN, 30)
 	player.queue_free()
-	_record(false)
+	Game.record_run(score, wave, run_credits, false, scene_file_path)
 	get_tree().paused = false
 	get_tree().create_timer(1.0).timeout.connect(func(): get_tree().change_scene_to_file("res://scenes/GameOver.tscn"))
 
@@ -574,10 +570,10 @@ func _exit_tree():
 	Engine.time_scale = 1.0
 
 func quit_to_menu():
+	get_tree().paused = false
 	Game.stage = 1
 	Game.carry = {}
-	running = false
-	UI.ink_to_scene("res://scenes/MainMenu.tscn")
+	get_tree().change_scene_to_file("res://scenes/MainMenu.tscn")
 	
 func _is_boss_wave(n: int) -> bool:
 	if mode == "level": return n == BOSS_WAVE

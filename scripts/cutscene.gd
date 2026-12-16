@@ -24,6 +24,14 @@ var _art_t := 0.0
 var _art_p := 0.0
 var _exiting := false
 var _exit_t := 0.0
+var _cam_zoom := 1.0
+var _cam_target_zoom := 1.0
+var _cam_shake := 0.0
+var _cam_shake_t := 0.0
+var _bg_syms: Array = []
+var _bg_rng := RandomNumberGenerator.new()
+var _art_xform := Transform2D.IDENTITY
+var _art_scene: ArtScene = null
 var _bg_items: Array = []
 var _rng := RandomNumberGenerator.new()
 
@@ -41,22 +49,30 @@ func _ready() -> void:
 		_finish()
 		return
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	var bg = ColorRect.new()
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bg.show_behind_parent = true
+	var mat = ShaderMaterial.new()
+	mat.shader = preload("res://shaders/paper.gdshader")
+	bg.material = mat
+	add_child(bg)
 	_build_ui()
 	_layout()
 	resized.connect(_layout)
 	gui_input.connect(_on_gui_input)
 	_show_panel()
-	_rng.seed = 20260611
-	var syms := ["π", "Σ", "Δ", "Γ", "x", "y", "=", "+", "−", "²", "θ", "α", "β", "λ", "μ", "ω", "∞", "√", "∫", "∑"]
-	for i in 22:
-		_bg_items.append({
-			"x": _rng.randf(),
-			"y": _rng.randf(),
-			"speed": _rng.randf_range(0.004, 0.012),
-			"size": _rng.randi_range(14, 28),
-			"alpha": _rng.randf_range(0.04, 0.10),
-			"sym": syms[_rng.randi() % syms.size()],
-			"phase": _rng.randf() * TAU,
+	_bg_rng.seed = 20260611
+	var sym_pool := ["π", "Σ", "Δ", "Γ", "x", "y", "=", "+", "−", "∞", "√", "∫", "∑"]
+	for i in 18:
+		_bg_syms.append({
+			"x": _bg_rng.randf(),
+			"y": _bg_rng.randf(),
+			"size": _bg_rng.randi_range(14, 26),
+			"speed": _bg_rng.randf_range(0.006, 0.014),
+			"alpha": _bg_rng.randf_range(0.04, 0.10),
+			"sym": sym_pool[_bg_rng.randi() % sym_pool.size()],
+			"phase": _bg_rng.randf() * TAU,
 		})
 
 func _build_ui() -> void:
@@ -147,6 +163,13 @@ func _show_panel() -> void:
 	_exiting = false
 	_exit_t = 0.0
 	queue_redraw()
+	_cam_zoom = 1.0
+	_cam_target_zoom = 1.0
+	_cam_shake = 0.0
+	_art_scene = null
+	var art_key: String = p.get("art", "")
+	if art_key == "unity":
+		_art_scene = ArtUnity.new()
 
 func _on_gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
@@ -175,14 +198,7 @@ func _draw() -> void:
 	var cell: float = size.y / 18.0
 	var lw: float = maxf(2.0, size.x / 640.0)
 	draw_rect(Rect2(Vector2.ZERO, size), PAPER)
-	for it in _bg_items:
-		var tt: float = _art_t * it.speed * 10.0 + it.phase
-		var bx: float = it.x * size.x + sin(tt * 0.7) * 30.0
-		var by: float = fposmod(it.y * size.y + _art_t * it.speed * size.y * 6.0, size.y + 80.0) - 40.0
-		var col := Color(INK.r, INK.g, INK.b, it.alpha * (0.7 + 0.3 * sin(tt * 1.5)))
-		var w: float = _font.get_string_size(it.sym, HORIZONTAL_ALIGNMENT_LEFT, -1, it.size).x
-		draw_string(_font, Vector2(bx - w * 0.5, by), it.sym, HORIZONTAL_ALIGNMENT_LEFT, -1, it.size, col)
-	var grid_col := Color(0.30, 0.52, 0.80, 0.25 + 0.05 * sin(_art_t * 1.2))
+	var grid_col := Color(0.30, 0.52, 0.80, 0.22)
 	var gx: float = cell
 	while gx < size.x:
 		draw_line(Vector2(gx, 0.0), Vector2(gx, size.y), grid_col, lw)
@@ -192,49 +208,62 @@ func _draw() -> void:
 		draw_line(Vector2(0.0, gy), Vector2(size.x, gy), grid_col, lw)
 		gy += cell
 	draw_line(Vector2(cell * 3.0, 0.0), Vector2(cell * 3.0, size.y), Color(RED, 0.6), lw)
+
+	for s in _bg_syms:
+		var tt: float = _art_t * s.speed * 8.0 + s.phase
+		var sx: float = s.x * size.x + sin(tt * 0.6) * 25.0
+		var sy: float = fposmod(s.y * size.y + _art_t * s.speed * size.y * 5.0, size.y + 60.0) - 30.0
+		var sa: float = s.alpha * (0.6 + 0.4 * sin(tt * 1.3))
+		var bw: float = _font.get_string_size(s.sym, HORIZONTAL_ALIGNMENT_LEFT, -1, s.size).x
+		draw_string(_font, Vector2(sx - bw * 0.5, sy), s.sym, HORIZONTAL_ALIGNMENT_LEFT, -1, s.size, Color(INK.r, INK.g, INK.b, sa))
+
 	if _panels.is_empty():
 		return
-	var art := Rect2(Vector2(cell * 1.2, cell * 1.8), Vector2(size.x - cell * 2.4, size.y * 0.60))
-	var art_local := Rect2(Vector2(-art.size.x * 0.5, -art.size.y * 0.5), art.size)
-	var pp_alpha := clampf(_panel_alpha, 0.0, 1.0)
-	var in_p := _ease_out_back(pp_alpha)
-	var breath: float = 1.0 + 0.015 * sin(_art_t * 1.5)
-	var ent_scale := 0.72 + 0.28 * in_p
-	var push_scale := 1.0 + 0.03 * pp_alpha
-	var ent_rot := (1.0 - pp_alpha) * 0.07
-	var ex_scale := (1.0 - 0.14 * _exit_t) if _exiting else 1.0
-	var ex_rot := (-0.06 * _exit_t) if _exiting else 0.0
-	var ent_y := (1.0 - pp_alpha) * 45.0
-	var sc := breath * ent_scale * push_scale * ex_scale
-	var rot := ent_rot + ex_rot + sin(_art_t * 0.7) * 0.008
-	draw_set_transform(art.get_center() + Vector2(0, ent_y), rot, Vector2(sc, sc))
-	match _panels[_index].get("art", ""):
-		"unity": _art_unity(art_local, lw)
-		"zero": _art_zero(art_local, lw)
-		"shatter": _art_shatter(art_local, lw)
-		"memory": _art_memory(art_local, lw)
-		"edge": _art_edge(art_local, lw)
-		"exam": _art_exam(art_local, lw)
-		"grid": _art_grid(art_local, lw)
-		"glitch": _art_glitch(art_local, lw)
-		"hives": _art_hives(art_local, lw)
-		"delta": _art_delta(art_local, lw)
-		"waves": _art_waves(art_local, lw)
-		"many_sides": _art_many_sides(art_local, lw)
-		"circle": _art_circle(art_local, lw)
-		"constants": _art_constants(art_local, lw)
-		"formula": _art_formula(art_local, lw)
-		"whole_page": _art_whole_page(art_local, lw)
-		"boss_cell": _art_boss_cell(art_local, lw)
-		"boss_golden": _art_boss_golden(art_local, lw)
-		"boss_limit": _art_boss_limit(art_local, lw)
-		"limit_birth": _art_limit_birth(art_local, lw)
-		"algebra_scatter": _art_algebra_scatter(art_local, lw)
-		"split": _art_split(art_local, lw)
-		"boss_cell_defeated": _art_boss_cell_defeated(art_local, lw)
-		"boss_golden_defeated": _art_boss_golden_defeated(art_local, lw)
-		"boss_limit_defeated": _art_boss_limit_defeated(art_local, lw)
-		
+
+	var art_rect := Rect2(Vector2(cell * 1.2, cell * 1.8), Vector2(size.x - cell * 2.4, size.y * 0.60))
+	var art_local := Rect2(Vector2(-art_rect.size.x * 0.5, -art_rect.size.y * 0.5), art_rect.size)
+	var center := art_rect.get_center()
+	var u := minf(art_rect.size.x, art_rect.size.y)
+
+	var pp_a := clampf(_panel_alpha, 0.0, 1.0)
+	var ent := 0.72 + 0.28 * pp_a
+	var zoom := _cam_zoom * ent
+	var rot := (1.0 - pp_a) * 0.06 + sin(_art_t * 0.7) * 0.006
+	var cam_y := (1.0 - pp_a) * 40.0
+	var shake_v := Vector2.ZERO
+	if _cam_shake > 0.0:
+		shake_v = Vector2(sin(_cam_shake_t), cos(_cam_shake_t * 1.3)) * _cam_shake * 12.0
+	_art_xform = Transform2D(rot, Vector2(zoom, zoom), 0.0, center + shake_v + Vector2(0, cam_y))
+	draw_set_transform_matrix(_art_xform)
+
+	var art_key: String = _panels[_index].get("art", "")
+	match art_key:
+		"unity": _scene_unity(u)
+		"zero": _scene_zero(u)
+		"shatter": _scene_shatter(u)
+		"limit_birth": _scene_limit_birth(u)
+		"split": _scene_split(u)
+		"memory": _scene_memory(u)
+		"edge": _scene_edge(u)
+		"algebra_scatter": _scene_algebra_scatter(u)
+		"exam": _scene_exam(u)
+		"boss_cell": _scene_boss_cell(u)
+		"boss_cell_defeated": _scene_boss_cell_defeated(u)
+		"grid": _scene_grid(u)
+		"glitch": _scene_glitch(u)
+		"hives": _scene_hives(u)
+		"boss_golden": _scene_boss_golden(u)
+		"boss_golden_defeated": _scene_boss_golden_defeated(u)
+		"delta": _scene_delta(u)
+		"many_sides": _scene_many_sides(u)
+		"boss_limit": _scene_boss_limit(u)
+		"boss_limit_defeated": _scene_boss_limit_defeated(u)
+		"circle": _scene_circle(u)
+		"constants": _scene_constants(u)
+		"formula": _scene_formula(u)
+		"whole_page": _scene_whole_page(u)
+		_: _draw_old_scene(art_key, lw, art_local)
+
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 func _art_unity(r: Rect2, lw: float) -> void:
@@ -811,17 +840,20 @@ func _speaker_color(sp: String) -> Color:
 		
 func _process(delta: float) -> void:
 	_art_t += delta
-	_art_p = minf(1.0, _art_p + delta / 1.5)
+	_art_p = minf(1.0, _art_p + delta / 2.0)
 	if _panel_alpha < 1.0:
-		_panel_alpha = minf(1.0, _panel_alpha + delta * 4.0)
+		_panel_alpha = minf(1.0, _panel_alpha + delta * 3.0)
 	if _typing:
 		_type_t += delta
 		var total: int = _text.text.length()
-		var shown: int = int(_type_t * 65.0)
+		var shown: int = int(_type_t * 55.0)
 		_text.visible_characters = mini(shown, total)
 		if _text.visible_characters >= total:
 			_typing = false
 			_text.visible_characters = -1
+	_cam_zoom = lerpf(_cam_zoom, _cam_target_zoom, 1.0 - exp(-4.0 * delta))
+	_cam_shake = maxf(0.0, _cam_shake - delta * 2.5)
+	_cam_shake_t += delta * 30.0
 	queue_redraw()
 
 func _ease_out(t: float) -> float:
@@ -881,13 +913,673 @@ func _advance() -> void:
 	else:
 		_show_panel()
 
-func _sparkle(pos: Vector2, rad: float, col: Color, alpha: float) -> void:
-	if alpha <= 0.0 or rad <= 0.0:
-		return
-	draw_circle(pos, rad, Color(col.r, col.g, col.b, col.a * alpha))
-	draw_circle(pos, rad * 2.2, Color(col.r, col.g, col.b, col.a * alpha * 0.22))
-
 func _ring(pos: Vector2, rad: float, col: Color, alpha: float, w: float) -> void:
 	if alpha <= 0.0 or rad <= 0.0:
 		return
 	draw_arc(pos, rad, 0.0, TAU, 56, Color(col.r, col.g, col.b, col.a * alpha), w, true)
+
+# ==== ФОЛБЭК СТАРЫХ АРТОВ ====
+
+func _draw_old_scene(art_key: String, lw: float, r: Rect2) -> void:
+	match art_key:
+		"exam": _art_exam(r, lw)
+		"grid": _art_grid(r, lw)
+		"glitch": _art_glitch(r, lw)
+		"hives": _art_hives(r, lw)
+		"delta": _art_delta(r, lw)
+		"waves": _art_waves(r, lw)
+		"many_sides": _art_many_sides(r, lw)
+		"circle": _art_circle(r, lw)
+		"constants": _art_constants(r, lw)
+		"formula": _art_formula(r, lw)
+		"whole_page": _art_whole_page(r, lw)
+		"boss_cell": _art_boss_cell(r, lw)
+		"boss_golden": _art_boss_golden(r, lw)
+		"boss_limit": _art_boss_limit(r, lw)
+		"boss_cell_defeated": _art_boss_cell_defeated(r, lw)
+		"boss_golden_defeated": _art_boss_golden_defeated(r, lw)
+		"boss_limit_defeated": _art_boss_limit_defeated(r, lw)
+		"algebra_scatter": _art_algebra_scatter(r, lw)
+		"edge": _art_edge(r, lw)
+		"memory": _art_memory(r, lw)
+		_: pass
+
+# ==== НОВЫЕ СЦЕНЫ ПРОЛОГА ====
+
+func _scene_unity(u: float) -> void:
+	var e := _ease_out(_art_p)
+	var rad := u * 0.30 * (0.7 + 0.3 * e)
+	var pulse := 1.0 + 0.03 * sin(_art_t * 1.2)
+	var R := rad * pulse
+	for k in 5:
+		draw_circle(Vector2.ZERO, R * (1.4 + 0.2 * k), Color(GOLD.r, GOLD.g, GOLD.b, 0.06 * e * (1.0 - k * 0.18)))
+	draw_arc(Vector2.ZERO, R, 0.0, TAU, 96, Color(INK.r, INK.g, INK.b, e), 3.0, true)
+	draw_arc(Vector2.ZERO, R * 0.88, 0.0, TAU, 80, Color(INK.r, INK.g, INK.b, 0.35 * e), 1.5, true)
+	var pi_bob := sin(_art_t * 2.0) * u * 0.01
+	_draw_pi_character(Vector2(0, pi_bob), R * 0.65, 0.0, e)
+	for k in 10:
+		var a := _art_t * 0.4 + TAU * float(k) / 10.0
+		var pr := R * (1.15 + 0.05 * sin(_art_t * 2.0 + k))
+		_sparkle(Vector2(cos(a), sin(a)) * pr, 2.5, GOLD, 0.8 * e)
+	var fa := _seg(_art_p, 0.4, 1.0)
+	if fa > 0.0:
+		_sym(Vector2(0, R + u * 0.10), "π = C/d", int(u * 0.08), INK, fa)
+		_sym(Vector2(0, R + u * 0.19), "C — длина окружности, d — диаметр", int(u * 0.045), Color(INK.r, INK.g, INK.b, 0.6), fa)
+	_cam_target_zoom = 1.15 - 0.15 * e
+
+func _scene_zero(u: float) -> void:
+	var e := _ease_out(_art_p)
+	var rad := u * 0.30
+	var R := rad * (1.0 + 0.02 * sin(_art_t * 1.0))
+	var intact_a: float = 1.0 - _seg(_art_p, 0.55, 0.75)
+	if intact_a > 0.0:
+		draw_arc(Vector2.ZERO, R, 0.0, TAU, 96, Color(INK.r, INK.g, INK.b, intact_a), 3.0, true)
+		draw_arc(Vector2.ZERO, R * 0.88, 0.0, TAU, 80, Color(INK.r, INK.g, INK.b, 0.35 * intact_a), 1.5, true)
+		_draw_pi_character(Vector2.ZERO, R * 0.65, 0.0, intact_a)
+	var crack_p := _seg(_art_p, 0.1, 0.9)
+	if crack_p > 0.0:
+		var crack_len := crack_p * R * 2.2
+		var pts := PackedVector2Array()
+		for i in 17:
+			var t := float(i) / 16.0
+			var y := (t - 0.5) * crack_len
+			var x := sin(t * 14.0 + _art_t * 2.0) * 5.0 * crack_p + sin(t * 7.0) * 3.0
+			pts.append(Vector2(x, y))
+		for k in 3:
+			draw_polyline(pts, Color(RED.r, RED.g, RED.b, 0.15 * crack_p), 8.0 + k * 6.0, true)
+		draw_polyline(pts, Color(RED.r, RED.g, RED.b, crack_p), 3.5, true)
+		var glow_r := R * 0.15 * crack_p * (1.0 + 0.1 * sin(_art_t * 4.0))
+		draw_circle(Vector2.ZERO, glow_r, Color(RED.r, RED.g, RED.b, 0.3 * crack_p))
+		draw_circle(Vector2.ZERO, glow_r * 0.6, Color(1.0, 0.9, 0.8, 0.4 * crack_p))
+		if crack_p > 0.7 and crack_p < 0.95:
+			_cam_shake = 1.5
+	if crack_p > 0.6:
+		_sym(Vector2(0, R + u * 0.12), "÷ 0", int(u * 0.09), RED, _seg(crack_p, 0.6, 1.0))
+	_cam_target_zoom = 1.0 + 0.15 * crack_p
+
+func _scene_shatter(u: float) -> void:
+	var rad := u * 0.30
+	var init_a: float = 1.0 - _seg(_art_p, 0.0, 0.15)
+	if init_a > 0.0:
+		draw_arc(Vector2.ZERO, rad, 0.0, TAU, 96, Color(INK.r, INK.g, INK.b, init_a), 3.0, true)
+		_draw_pi_character(Vector2.ZERO, rad * 0.65, 0.0, init_a)
+	var expl := _seg(_art_p, 0.0, 1.0)
+	if expl > 0.0:
+		var e := _ease_out(expl)
+		var flash: float = maxf(0.0, 1.0 - expl * 3.0)
+		if flash > 0.0:
+			draw_circle(Vector2.ZERO, rad * (1.0 + flash * 2.0), Color(1.0, 0.95, 0.7, flash * 0.5))
+		var pieces_data := [
+			[0.0, Color("#E8590C"), 3, 0.12, 3.5],
+			[0.7, Color("#D9A400"), 4, 0.14, 3.0],
+			[1.4, Color("#7B3FBF"), 5, 0.13, 3.2],
+			[2.1, Color("#D62828"), 6, 0.15, 2.8],
+			[2.8, Color("#E8590C"), 3, 0.11, 3.6],
+			[3.5, Color("#D9A400"), 4, 0.12, 3.3],
+			[4.2, Color("#7B3FBF"), 5, 0.11, 3.4],
+			[4.9, Color("#D62828"), 4, 0.12, 3.1],
+			[5.6, Color("#E64980"), 3, 0.10, 3.5],
+		]
+		for piece in pieces_data:
+			var pe := _ease_out(clampf(expl * 1.2, 0.0, 1.0))
+			var dist: float = rad * float(piece[4]) * pe
+			var pos := Vector2(cos(piece[0]), sin(piece[0])) * dist
+			pos.y += pe * pe * u * 0.15
+			var rot := _art_t * (2.0 * (1.0 - pe * 0.5)) + float(piece[0])
+			_poly(pos, u * float(piece[3]) * (1.0 - pe * 0.15), piece[2], rot, piece[1], 2.5, 1.0)
+		var ring_r := rad * (1.0 + e * 5.0)
+		var ring_a: float = maxf(0.0, 1.0 - e * 1.5)
+		if ring_a > 0.0:
+			draw_arc(Vector2.ZERO, ring_r, 0.0, TAU, 64, Color(GOLD.r, GOLD.g, GOLD.b, ring_a * 0.7), 3.0 * ring_a + 1.0, true)
+		for k in 24:
+			var ang := TAU * float(k) / 24.0 + _art_t * 0.2
+			var dist := rad * (2.0 + e * 4.0) * (0.7 + 0.3 * sin(k * 3.0))
+			var pos := Vector2(cos(ang), sin(ang)) * dist
+			pos.y += e * e * u * 0.3
+			draw_circle(pos, 2.5, Color(GOLD.r, GOLD.g, GOLD.b, maxf(0.0, 1.0 - e * 1.2) * 0.7))
+		if expl < 0.3:
+			_cam_shake = 3.0
+	_cam_target_zoom = 1.0 - 0.15 * _seg(_art_p, 0.0, 1.0)
+
+func _scene_limit_birth(u: float) -> void:
+	var e := _ease_out(_art_p)
+	for k in 4:
+		draw_circle(Vector2.ZERO, u * (0.35 + 0.08 * k), Color(0.02, 0.03, 0.08, 0.15 * e))
+	var point_a := _seg(_art_p, 0.0, 0.15)
+	if point_a > 0.0:
+		var pr := u * 0.025 * point_a * (1.0 + 0.2 * sin(_art_t * 5.0))
+		for k in 3:
+			draw_circle(Vector2.ZERO, pr * (2.0 + k), Color(GOLD.r, GOLD.g, GOLD.b, 0.2 * point_a * (1.0 - k * 0.3)))
+		draw_circle(Vector2.ZERO, pr, Color(1.0, 0.95, 0.7, point_a))
+	var sides_start := 0.15
+	var sides_end := 0.75
+	var sides: int = 0
+	if _art_p > sides_start:
+		sides = clampi(3 + int((_art_p - sides_start) / (sides_end - sides_start) * 15.0), 3, 18)
+	if sides >= 3:
+		var grow := _ease_out(_seg(_art_p, sides_start, 1.0))
+		var rad := u * 0.32 * grow
+		var R := rad * (1.0 + 0.02 * sin(_art_t * 1.5))
+		_poly(Vector2.ZERO, R, sides, _art_t * 0.08, Color(INK.r, INK.g, INK.b, 0.85 * grow), 3.0, 1.0)
+		for i in sides:
+			var a := TAU * float(i) / float(sides) + _art_t * 0.08 - PI / 2.0
+			_sparkle(Vector2(cos(a), sin(a)) * R, 3.5, GOLD, 0.9 * grow)
+		if _art_p > 0.5:
+			var inner_e := _seg(_art_p, 0.5, 1.0)
+			for i in 3:
+				_poly(Vector2.ZERO, R * (0.55 - i * 0.12) * inner_e, 3 + i * 2, _art_t * (0.3 + i * 0.15), Color(INK.r, INK.g, INK.b, 0.08), 1.5, 0.9 * inner_e)
+	if _art_p > 0.35:
+		var pi_a := _seg(_art_p, 0.35, 0.7)
+		_draw_pi_character(Vector2(-u * 0.35, u * 0.35), u * 0.08, 0.0, pi_a)
+	if _art_p > 0.6:
+		_sym(Vector2(0, -u * 0.42), "n → ∞", int(u * 0.08), GOLD, _seg(_art_p, 0.6, 1.0))
+	_cam_target_zoom = 1.0 + 0.2 * _seg(_art_p, 0.4, 1.0)
+
+func _scene_split(u: float) -> void:
+	var e := _ease_out(_art_p)
+	var sep := e * u * 0.32
+	var tear_p := _seg(_art_p, 0.1, 0.8)
+	if tear_p > 0.0:
+		var len_v := u * 0.45 * tear_p
+		var pts := PackedVector2Array()
+		for i in 21:
+			var t := float(i) / 20.0
+			var y := (t - 0.5) * len_v * 2.0
+			var x := sin(t * 12.0 + _art_t * 3.0) * 4.0
+			pts.append(Vector2(x, y))
+		for k in 3:
+			draw_polyline(pts, Color(GOLD.r, GOLD.g, GOLD.b, 0.15 * tear_p), 8.0 + k * 6.0, true)
+		draw_polyline(pts, Color(GOLD.r, GOLD.g, GOLD.b, 0.9 * tear_p), 3.0, true)
+	var alg_syms := ["x", "y", "Σ", "Δ", "Γ"]
+	for i in alg_syms.size():
+		var base_y: float = (i - 2) * u * 0.1
+		var dx: float = -sep + sin(_art_t * 1.2 + i * 0.5) * 6.0
+		var dy: float = sin(_art_t * 1.5 + i) * 4.0
+		_sym(Vector2(dx, base_y + dy), alg_syms[i], int(u * 0.09), INK, _seg(_art_p, 0.0, 0.4))
+	var geo_shapes := [3, 4, 5, 6, 3]
+	var geo_cols := [Color("#E8590C"), Color("#D9A400"), Color("#7B3FBF"), Color("#D62828"), Color("#E64980")]
+	for i in geo_shapes.size():
+		var base_y: float = (i - 2) * u * 0.1
+		var dx: float = sep + sin(_art_t * 1.2 + i * 0.5) * 6.0
+		var dy: float = sin(_art_t * 1.5 + i) * 4.0
+		_poly(Vector2(dx, base_y + dy), u * 0.045, geo_shapes[i], _art_t * 0.5 + i, geo_cols[i], 2.0, _seg(_art_p, 0.0, 0.4))
+	for k in 8:
+		var side := -1.0 if k % 2 == 0 else 1.0
+		var a := _art_t * 0.5 + float(k) * 0.8
+		_sparkle(Vector2(side * sep, sin(a) * u * 0.15), 2.0, GOLD if side < 0 else Color("#E8590C"), 0.5 * e)
+	_cam_target_zoom = 1.0 - 0.08 * e
+
+func _scene_memory(u: float) -> void:
+	var e := _ease_out(_art_p)
+	var pi_bob := sin(_art_t * 1.2) * u * 0.012
+	# Призрачное кольцо — воспоминание о круге
+	draw_arc(Vector2.ZERO, u * 0.36 * (0.8 + 0.2 * e), 0.0, TAU, 80, Color(INK.r, INK.g, INK.b, 0.12 * e), 2.0, true)
+	_draw_pi_character(Vector2(0, pi_bob), u * 0.24, 0.0, e)
+	for k in 3:
+		var gr := u * (0.16 + k * 0.07) * (0.85 + 0.15 * sin(_art_t * 0.8 + k))
+		var ga := 0.15 * e * (1.0 - k * 0.25) * (0.7 + 0.3 * sin(_art_t * 0.6 + k))
+		draw_arc(Vector2.ZERO, gr, 0.0, TAU, 48, Color(GOLD.r, GOLD.g, GOLD.b, ga), 2.0, true)
+	for k in 10:
+		var rise := fposmod(_art_t * 0.25 + float(k) * 0.1, 1.0)
+		var bx := sin(k * 3.0 + _art_t * 0.8) * u * 0.35
+		var by := u * 0.45 - rise * u * 0.9
+		_sparkle(Vector2(bx, by), 2.5, GOLD, sin(rise * PI) * 0.4 * e)
+	_cam_target_zoom = 1.0 + 0.1 * e
+
+# ==== ПЕРСОНАЖ π ====
+
+func _draw_pi_character(pos: Vector2, size_p: float, tilt: float, alpha: float) -> void:
+	if alpha <= 0.0 or size_p <= 0.0:
+		return
+	var col := Color(INK.r, INK.g, INK.b, alpha)
+	var w := size_p * 0.17
+	var local := Transform2D(tilt, pos)
+	draw_set_transform_matrix(_art_xform * local)
+	var bar_y := -size_p * 0.35
+	draw_line(Vector2(-size_p * 0.55, bar_y), Vector2(size_p * 0.55, bar_y), col, w, true)
+	draw_line(Vector2(-size_p * 0.25, bar_y), Vector2(-size_p * 0.22, size_p * 0.3), col, w * 1.1, true)
+	draw_line(Vector2(-size_p * 0.22, size_p * 0.3), Vector2(-size_p * 0.38, size_p * 0.55), col, w * 1.2, true)
+	draw_line(Vector2(size_p * 0.25, bar_y), Vector2(size_p * 0.25, size_p * 0.35), col, w * 1.1, true)
+	draw_line(Vector2(size_p * 0.25, size_p * 0.35), Vector2(size_p * 0.42, size_p * 0.5), col, w * 1.15, true)
+	draw_set_transform_matrix(_art_xform)
+
+func _sparkle(pos: Vector2, rad: float, col: Color, alpha: float) -> void:
+	if alpha <= 0.0 or rad <= 0.0:
+		return
+	draw_circle(pos, rad, Color(col.r, col.g, col.b, col.a * alpha))
+	draw_circle(pos, rad * 2.5, Color(col.r, col.g, col.b, col.a * alpha * 0.15))
+
+# ==== СЦЕНЫ ГЛАВ 1–3 И ФИНАЛА ====
+
+func _scene_edge(u: float) -> void:
+	var e := _ease_out(_art_p)
+	var fx := u * 0.26
+	var seg_len: float = u * 0.05
+	var off: float = fposmod(_art_t * u * 0.25, seg_len * 2.0)
+	var yy: float = -u * 0.45 - off
+	while yy < u * 0.45:
+		var a: float = maxf(yy, -u * 0.45)
+		var b: float = minf(yy + seg_len, u * 0.45)
+		if b > a:
+			draw_line(Vector2(fx, a), Vector2(fx, b), Color(INK.r, INK.g, INK.b, 0.75 * e), 2.0, true)
+		yy += seg_len * 2.0
+	_sym(Vector2(fx, -u * 0.48), "Сгиб", int(u * 0.06), RED, _seg(_art_p, 0.0, 0.3))
+	var px: float = lerpf(-u * 0.42, -u * 0.1, e)
+	var bob := sin(_art_t * 1.6) * u * 0.015
+	_draw_pi_character(Vector2(px, bob), u * 0.14, 0.0, e)
+	var bc := Vector2(u * 0.42, 0.0)
+	var cp := _seg(_art_p, 0.35, 1.0)
+	if cp > 0.0:
+		var pr := u * 0.16 * _ease_out_back(cp)
+		for g in 3:
+			_poly(bc, pr * (1.0 - g * 0.12), 48, _art_t * (0.12 + g * 0.04), Color(INK.r, INK.g, INK.b, 0.08), 1.5, cp)
+		_sym(bc + Vector2(0, -u * 0.24), "n → ∞", int(u * 0.055), GOLD, cp)
+		for k in 6:
+			var a := _art_t * 0.4 + TAU * float(k) / 6.0
+			_sparkle(bc + Vector2(cos(a), sin(a)) * pr * 1.25, 2.0, GOLD, 0.6 * cp)
+	_cam_target_zoom = 1.0 + 0.08 * e
+
+func _scene_algebra_scatter(u: float) -> void:
+	var e := _ease_out(_art_p)
+	var syms := ["x", "y", "Σ", "Δ", "Γ"]
+	var targets := [Vector2(-0.38, -0.28), Vector2(0.36, -0.32), Vector2(-0.36, 0.3), Vector2(0.38, 0.26), Vector2(0.0, -0.42)]
+	for i in syms.size():
+		var local := _seg(_art_p, 0.1 + float(i) * 0.07, 0.8)
+		if local <= 0.0:
+			continue
+		var ee := _ease_out(local)
+		var target: Vector2 = targets[i] * u
+		var ang := (1.0 - ee) * 3.0 + float(i) * 0.7 + _art_t * 0.2
+		var pos := Vector2(cos(ang), sin(ang)) * target.length() * ee
+		_sym(pos, syms[i], int(u * 0.085), Color(INK.r, INK.g, INK.b, 0.35 + 0.35 * ee), clampf(local * 1.4, 0.0, 1.0))
+	var pp := _ease_out_back(_seg(_art_p, 0.0, 0.5))
+	if pp > 0.0:
+		draw_arc(Vector2.ZERO, u * 0.11 * pp, 0.0, TAU, 48, Color(INK.r, INK.g, INK.b, 0.25 * pp), 2.0, true)
+		_draw_pi_character(Vector2.ZERO, u * 0.16, 0.0, pp)
+	for k in 8:
+		var a := _art_t * 0.4 + TAU * float(k) / 8.0
+		_sparkle(Vector2(cos(a), sin(a)) * u * 0.2, 2.2, GOLD, 0.5 * e)
+	_cam_target_zoom = 1.0 + 0.06 * e
+
+func _scene_exam(u: float) -> void:
+	var e := _ease_out(_art_p)
+	var cell := u * 0.16
+	for dx: int in [-1, 0, 1]:
+		for dy: int in [-1, 0, 1]:
+			var idx: int = (dx + 1) * 3 + (dy + 1)
+			var local := _seg(_art_p, float(idx) * 0.03, 0.55 + float(idx) * 0.03)
+			if local <= 0.0:
+				continue
+			var rc := Rect2(Vector2(dx * cell, dy * cell) - Vector2(cell * 0.5, cell * 0.5), Vector2(cell, cell))
+			var center_cell: bool = dx == 0 and dy == 0
+			var pulse := 0.5 + 0.5 * sin(_art_t * 2.0 + float(idx) * 0.5)
+			if center_cell:
+				draw_rect(rc, Color(0.9, 0.1, 0.1, 0.12 + 0.08 * pulse * local))
+				draw_rect(rc, Color(0.85, 0.1, 0.1, 0.7 * local), false, 2.5)
+			else:
+				draw_rect(rc, Color(0.85, 0.1, 0.1, 0.25 * local * (0.6 + 0.4 * pulse)), false, 1.6)
+	var pp := _ease_out_back(_seg(_art_p, 0.25, 0.7))
+	if pp > 0.0:
+		_poly(Vector2.ZERO, cell * 0.6 * pp, 4, PI / 4.0 + _art_t * 0.15, Color("#D9A400"), 2.5, pp)
+		_sym(Vector2.ZERO, "экзамен", int(u * 0.055), Color(INK.r, INK.g, INK.b, 0.8), pp)
+	_draw_pi_character(Vector2(-u * 0.42, u * 0.2), u * 0.11, 0.0, _seg(_art_p, 0.4, 0.8))
+	for k in 6:
+		var a := _art_t * 0.5 + TAU * float(k) / 6.0
+		_sparkle(Vector2(cos(a), sin(a)) * cell * 1.9, 2.0, GOLD, 0.35 * e)
+	_cam_target_zoom = 1.0 + 0.05 * e
+
+func _scene_boss_cell(u: float) -> void:
+	var e := _ease_out(_art_p)
+	var cell := u * 0.16
+	var pulse := 0.5 + 0.5 * sin(_art_t * 2.5)
+	var big := u * 0.22 * (0.85 + 0.15 * e)
+	_poly(Vector2.ZERO, big, 4, PI / 4.0 + _art_t * 0.1, Color("#D9A400"), 3.0, e)
+	for dx: int in [-1, 0, 1]:
+		for dy: int in [-1, 0, 1]:
+			if dx == 0 and dy == 0:
+				continue
+			var rc := Rect2(Vector2(dx * cell * 1.6, dy * cell * 1.6) - Vector2(cell * 0.45, cell * 0.45), Vector2(cell * 0.9, cell * 0.9))
+			var la := _seg(_art_p, 0.2 + float(dx + dy) * 0.05, 0.7)
+			if la > 0.0:
+				draw_rect(rc, Color(0.9, 0.1, 0.1, 0.15 * la * (0.5 + 0.5 * pulse)), true)
+				draw_rect(rc, Color(0.85, 0.1, 0.1, 0.8 * la), false, 2.0)
+	var pp := _ease_out_back(_seg(_art_p, 0.35, 0.85))
+	if pp > 0.0:
+		_sym(Vector2.ZERO, "π", int(big * 0.45 * (0.7 + 0.3 * pp)), INK, pp)
+	_draw_pi_character(Vector2(-u * 0.42, u * 0.28), u * 0.09, 0.0, _seg(_art_p, 0.5, 0.9))
+	for k in 10:
+		var a := _art_t * 0.6 + TAU * float(k) / 10.0
+		_sparkle(Vector2(cos(a), sin(a)) * big * 1.5, 2.4, GOLD, 0.4 * e)
+	if pulse > 0.85:
+		_cam_shake = 1.0
+	_cam_target_zoom = 1.0 + 0.08 * e
+
+func _scene_boss_cell_defeated(u: float) -> void:
+	var e := _ease_out(_art_p)
+	var cell := u * 0.16
+	for dx: int in [-1, 0, 1]:
+		for dy: int in [-1, 0, 1]:
+			var idx: int = (dx + 1) * 3 + (dy + 1)
+			var local := _seg(_art_p, float(idx) * 0.05, 0.55 + float(idx) * 0.03)
+			if local <= 0.0:
+				continue
+			var shrink: float = 1.0 - local * 0.8
+			var fade: float = 1.0 - local * 0.85
+			var rc_size: float = cell * 0.9 * shrink
+			var rc := Rect2(Vector2(dx * cell * 1.6, dy * cell * 1.6) - Vector2(rc_size * 0.5, rc_size * 0.5), Vector2(rc_size, rc_size))
+			draw_rect(rc, Color(0.85, 0.1, 0.1, 0.35 * fade), false, 1.8)
+			if local > 0.25:
+				var rise: float = (local - 0.25) * u * 0.55
+				var px: float = dx * cell * 1.6 + sin(_art_t * 2.5 + idx) * 8.0
+				var py: float = dy * cell * 1.6 - rise
+				_sparkle(Vector2(px, py), 2.6 * fade, Color("#D9A400"), fade)
+	for k in 10:
+		var a := TAU * float(k) / 10.0 + _art_t * 0.6
+		var rad := u * 0.3 * e
+		_sparkle(Vector2(cos(a), sin(a)) * rad + Vector2(0, -_art_t * 18.0 * e), 2.4, Color("#E8590C"), (1.0 - e) * 0.8)
+	_draw_pi_character(Vector2(0, sin(_art_t * 1.5) * u * 0.01), u * 0.12, 0.0, _seg(_art_p, 0.3, 0.8))
+	_sym(Vector2(0, -u * 0.42), "экзамен сдан", int(u * 0.07), Color(INK.r, INK.g, INK.b, 0.55), _seg(_art_p, 0.5, 1.0))
+	_cam_target_zoom = 1.0 + 0.1 * e
+	if e > 0.3 and e < 0.4:
+		_cam_shake = 2.0
+
+func _scene_grid(u: float) -> void:
+	var e := _ease_out(_art_p)
+	var gp := _seg(_art_p, 0.0, 0.6)
+	var col := Color(0.30, 0.52, 0.80, 0.35)
+	for i in 8:
+		var t := float(i) / 7.0
+		var top_x := (t - 0.5) * u * 0.8
+		var bot_x := lerpf(top_x, (t - 0.5) * u * 0.6, 0.35)
+		draw_line(Vector2(top_x, -u * 0.35), Vector2(lerpf(top_x, bot_x, gp), -u * 0.35 + u * 0.7 * gp), col, 2.0, true)
+	for j in 5:
+		var ty := float(j) / 4.0
+		var y := -u * 0.35 + ty * u * 0.7
+		var sag := u * 0.05 * (1.0 - absf(ty - 0.5) * 2.0) * (1.0 + 0.15 * sin(_art_t * 2.0 + ty * 3.0))
+		var pts := PackedVector2Array([Vector2(-u * 0.4, y), Vector2(0, y + sag), Vector2(u * 0.4, y)])
+		draw_polyline(pts, col, 2.0, true)
+	var cell := u * 0.12
+	for k in 3:
+		var pulse := 0.5 + 0.5 * sin(_art_t * 2.5 - float(k) * 1.2)
+		var rc := Rect2(Vector2(-u * 0.3 + cell * float(k) * 2.2, -u * 0.15 + cell * float(k) * 1.2), Vector2(cell, cell))
+		draw_rect(rc, Color(0.85, 0.1, 0.1, 0.15 + 0.12 * pulse))
+		draw_rect(rc, Color(0.85, 0.1, 0.1, 0.6 + 0.25 * pulse), false, 2.0)
+	var sp := _seg(_art_p, 0.3, 0.9)
+	if sp > 0.0:
+		var tx: float = -u * 0.1 + sin(_art_t * 1.2) * u * 0.05
+		var ty2: float = u * 0.22
+		_poly(Vector2(tx, ty2), u * 0.06, 3, _art_t * 0.6, Color("#E8590C"), 2.0, sp)
+		var sx: float = u * 0.18 + cos(_art_t * 1.0) * u * 0.04
+		_poly(Vector2(sx, -u * 0.18), u * 0.065, 4, PI / 4.0 + _art_t * 0.5, Color("#D9A400"), 2.0, sp)
+	_sym(Vector2(-u * 0.42, -u * 0.3), "x", int(u * 0.09), Color(INK.r, INK.g, INK.b, 0.55), _seg(_art_p, 0.2, 0.8))
+	for k in 6:
+		var a := _art_t * 0.5 + TAU * float(k) / 6.0
+		_sparkle(Vector2(cos(a), sin(a)) * u * 0.35, 2.0, Color("#D9A400"), 0.3 * e)
+	_cam_target_zoom = 1.0 + 0.04 * e
+
+func _scene_glitch(u: float) -> void:
+	var e := _ease_out(_art_p)
+	var ic := Vector2(-u * 0.1, 0)
+	var jitter := Vector2(sin(_art_t * 2.0), cos(_art_t * 1.5)) * u * 0.006 * e
+	_sym(ic + Vector2(-6, -5) + jitter, "i", int(u * 0.32), Color(RED.r, RED.g, RED.b, 0.55 * e), 1.0)
+	_sym(ic + Vector2(6, 5) - jitter, "i", int(u * 0.32), Color(0.2, 0.5, 1.0, 0.55 * e), 1.0)
+	_sym(ic + jitter * 0.5, "i", int(u * 0.32), Color(INK.r, INK.g, INK.b, e), 1.0)
+	for k in 5:
+		var gy: float = -u * 0.35 + u * 0.7 * fposmod(_art_t * 0.3 + float(k) * 0.27, 1.0)
+		var gw: float = u * (0.2 + 0.12 * sin(_art_t * 1.5 + k))
+		draw_rect(Rect2(-u * 0.35, gy, gw, 2.0), Color(RED if k % 2 == 0 else Color(0.2, 0.5, 1.0), 0.18 * e))
+	var hc := Vector2(u * 0.32, 0.0)
+	var hp := _ease_out_back(_seg(_art_p, 0.3, 0.9))
+	if hp > 0.0:
+		_poly(hc, u * 0.14 * hp, 6, _art_t * 0.15, Color("#D62828"), 2.5, hp)
+		_sym(hc + Vector2(0, -u * 0.2), "φ", int(u * 0.065), GOLD, hp)
+	_draw_pi_character(Vector2(-u * 0.42, u * 0.28), u * 0.09, 0.0, _seg(_art_p, 0.45, 0.9))
+	for k in 4:
+		var a := _art_t * 0.6 + TAU * float(k) / 4.0
+		_sparkle(ic + Vector2(cos(a), sin(a)) * u * 0.14, 2.2, Color(0.5, 0.3, 0.9), 0.4 * e)
+	_cam_target_zoom = 1.0 + 0.05 * e
+
+func _scene_hives(u: float) -> void:
+	var e := _ease_out(_art_p)
+	for ring in 3:
+		var n: int = 6 + ring * 6
+		var rad: float = u * (0.16 + ring * 0.11)
+		for i in n:
+			var local := _seg(_art_p, 0.05 + ring * 0.08 + float(i) * 0.015, 0.55 + ring * 0.08)
+			if local <= 0.0:
+				continue
+			var a := TAU * float(i) / float(n) + _art_t * (0.08 + ring * 0.04)
+			var p := Vector2(cos(a), sin(a)) * rad * _ease_out_back(local)
+			_poly(p, u * 0.03 * local, 6, a + _art_t * 0.25, Color("#D62828"), 1.5, local * 0.7)
+	var pp := _ease_out_back(_seg(_art_p, 0.0, 0.5))
+	if pp > 0.0:
+		_poly(Vector2.ZERO, u * 0.13 * pp, 6, _art_t * 0.18, Color("#D62828"), 2.5, pp)
+		_sym(Vector2.ZERO, "φ", int(u * 0.075 * (0.85 + 0.15 * sin(_art_t * 2.5))), GOLD, pp)
+	_draw_pi_character(Vector2(-u * 0.42, u * 0.28), u * 0.09, 0.0, _seg(_art_p, 0.4, 0.9))
+	for k in 8:
+		var a := _art_t * 0.4 + TAU * float(k) / 8.0
+		_sparkle(Vector2(cos(a), sin(a)) * u * 0.3, 2.0, GOLD, 0.35 * e)
+	_cam_target_zoom = 1.0 + 0.06 * e
+
+func _scene_boss_golden(u: float) -> void:
+	var e := _ease_out(_art_p)
+	var hp := _ease_out_back(_seg(_art_p, 0.0, 0.5))
+	var big := u * 0.16 * hp
+	if hp > 0.0:
+		_poly(Vector2.ZERO, big, 6, _art_t * 0.15, Color("#D62828"), 3.0, hp)
+		_sym(Vector2.ZERO, "φ", int(big * 0.5 * (0.8 + 0.2 * sin(_art_t * 2.0))), GOLD, hp)
+	var sp := _seg(_art_p, 0.2, 0.9)
+	if sp > 0.0:
+		for i in 6:
+			var a := TAU * float(i) / 6.0 + _art_t * 0.3
+			var len_p := big * (1.1 + 0.3 * sin(_art_t * 2.0 + i)) * sp
+			var p1 := Vector2(cos(a), sin(a)) * big
+			var p2 := Vector2(cos(a), sin(a)) * (big + len_p)
+			draw_line(p1, p2, Color(GOLD.r, GOLD.g, GOLD.b, 0.7 * sp), 2.4, true)
+			_sparkle(p2, 3.0, GOLD, 0.7 * sp)
+	_draw_pi_character(Vector2(-u * 0.42, u * 0.28), u * 0.09, 0.0, _seg(_art_p, 0.45, 0.9))
+	for k in 6:
+		var a := _art_t * 0.5 + TAU * float(k) / 6.0
+		_sparkle(Vector2(cos(a), sin(a)) * big * 1.7, 2.2, GOLD, 0.3 * e)
+	_cam_target_zoom = 1.0 + 0.08 * e
+
+func _scene_boss_golden_defeated(u: float) -> void:
+	var e := _ease_out(_art_p)
+	for i in 6:
+		var local := _seg(_art_p, float(i) * 0.06, 0.5 + float(i) * 0.04)
+		if local <= 0.0:
+			continue
+		var ee := _ease_out_back(local)
+		var a := TAU * float(i) / 6.0 + 0.26
+		var drift := u * 0.3 * ee
+		var p := Vector2(cos(a), sin(a)) * drift + Vector2(0, u * 0.05 * sin(_art_t * 1.6 + i))
+		var fr := u * 0.06 * (1.0 - ee * 0.35)
+		_poly(p, fr, 6, a + _art_t * 0.35, Color("#D62828"), 2.0, 1.0 - ee * 0.65)
+		if local > 0.4:
+			_sparkle(p + Vector2(0, u * 0.08), 2.2, GOLD, (local - 0.4) * 1.2)
+	var fa := 1.0 - _seg(_art_p, 0.3, 0.9)
+	if fa > 0.0:
+		_sym(Vector2.ZERO, "φ", int(u * 0.07), Color(GOLD.r, GOLD.g, GOLD.b, 0.6 * fa), fa)
+	for k in 8:
+		var a2 := TAU * float(k) / 8.0 + _art_t * 0.4
+		_sparkle(Vector2(cos(a2), sin(a2)) * u * 0.24 * e + Vector2(0, u * 0.12 * sin(_art_t * 2.0 + k)), 2.0, GOLD, (1.0 - e) * 0.7)
+	_draw_pi_character(Vector2(0, sin(_art_t * 1.5) * u * 0.01), u * 0.12, 0.0, _seg(_art_p, 0.3, 0.8))
+	_cam_target_zoom = 1.0 + 0.1 * e
+	if e > 0.3 and e < 0.4:
+		_cam_shake = 2.0
+
+func _scene_delta(u: float) -> void:
+	var e := _ease_out(_art_p)
+	var dp := _ease_out_back(_seg(_art_p, 0.0, 0.4))
+	if dp > 0.0:
+		_sym(Vector2(-u * 0.3, 0), "Δ", int(u * 0.24 * (0.7 + 0.3 * dp)), INK, dp)
+		draw_arc(Vector2(-u * 0.3, 0), u * 0.17 * dp, 0.0, TAU, 48, Color(GOLD.r, GOLD.g, GOLD.b, 0.25 * dp), 2.0, true)
+	var sides := [3, 4, 5, 6]
+	var cols := [Color("#E8590C"), Color("#D9A400"), Color("#7B3FBF"), Color("#D62828")]
+	for i in sides.size():
+		var local := _seg(_art_p, 0.2 + i * 0.1, 0.85)
+		if local <= 0.0:
+			continue
+		var ee := _ease_out(local)
+		var pos := Vector2(u * 0.08 + float(i) * u * 0.1, -u * 0.05 + float(i) * u * 0.03)
+		_poly(pos, u * (0.04 + i * 0.008) * ee, sides[i], _art_t * (0.3 + i * 0.1), cols[i], 2.0, ee)
+	var pp := _ease_out_back(_seg(_art_p, 0.3, 0.8))
+	if pp > 0.0:
+		_draw_pi_character(Vector2(u * 0.42, u * 0.25), u * 0.1, 0.0, pp)
+	for k in 8:
+		var a := _art_t * 0.5 + TAU * float(k) / 8.0
+		_sparkle(Vector2(cos(a), sin(a)) * u * 0.3, 2.0, GOLD, 0.3 * e)
+	_cam_target_zoom = 1.0 + 0.05 * e
+
+func _scene_many_sides(u: float) -> void:
+	var e := _ease_out(_art_p)
+	var sides: int = clampi(8 + int(e * 22.0), 8, 32)
+	for g in 3:
+		_poly(Vector2.ZERO, u * (0.14 + float(g) * 0.04), sides + g * 6, _art_t * (0.06 + g * 0.04) + float(g) * 0.3, Color(INK.r, INK.g, INK.b, 0.06 + g * 0.02), 2.0, e)
+	var pp := _ease_out_back(_seg(_art_p, 0.3, 0.9))
+	if pp > 0.0:
+		_poly(Vector2.ZERO, u * 0.22 * pp, sides, _art_t * 0.05, Color(INK.r, INK.g, INK.b, 0.14), 3.0, pp)
+		_sym(Vector2(0, -u * 0.3), "…", int(u * 0.12), Color(INK.r, INK.g, INK.b, 0.55), pp)
+		_sym(Vector2(0, u * 0.3), "n → ∞", int(u * 0.06), GOLD, pp)
+	for i in sides:
+		var a := TAU * float(i) / float(sides) + _art_t * 0.05
+		_sparkle(Vector2(cos(a), sin(a)) * u * 0.22 * pp, 2.2, GOLD, 0.6 * pp)
+	_draw_pi_character(Vector2(-u * 0.42, u * 0.28), u * 0.09, 0.0, _seg(_art_p, 0.4, 0.9))
+	_cam_target_zoom = 1.0 + 0.08 * e
+
+func _scene_boss_limit(u: float) -> void:
+	var e := _ease_out(_art_p)
+	var sides: int = clampi(12 + int(e * 24.0), 12, 36)
+	for g in 3:
+		_poly(Vector2.ZERO, u * (0.16 - float(g) * 0.02), sides + g * 6, _art_t * (0.08 if g % 2 == 0 else -0.06), Color(INK.r, INK.g, INK.b, 0.06 + g * 0.03), 2.0, e)
+	var gp := _seg(_art_p, 0.2, 0.8)
+	if gp > 0.0:
+		draw_arc(Vector2.ZERO, u * 0.18, 0.0, TAU * _ease_out(gp), 64, Color(GOLD.r, GOLD.g, GOLD.b, 0.55), 2.4, true)
+		for k in 4:
+			var a := _art_t * 0.6 + TAU * float(k) / 4.0
+			_sparkle(Vector2(cos(a), sin(a)) * u * 0.18, 2.5, GOLD, 0.8 * gp)
+	var pp := _ease_out_back(_seg(_art_p, 0.35, 0.95))
+	if pp > 0.0:
+		_sym(Vector2.ZERO, "π", int(u * 0.09 * (0.75 + 0.25 * pp)), INK, pp)
+		_sym(Vector2(0, -u * 0.3), "n → ∞", int(u * 0.055), GOLD, pp)
+	_draw_pi_character(Vector2(-u * 0.42, u * 0.28), u * 0.09, 0.0, _seg(_art_p, 0.45, 0.9))
+	for k in 10:
+		var a := _art_t * 0.4 + TAU * float(k) / 10.0
+		_sparkle(Vector2(cos(a), sin(a)) * u * 0.26, 2.0, GOLD, 0.3 * e)
+	_cam_target_zoom = 1.0 + 0.1 * e
+
+func _scene_boss_limit_defeated(u: float) -> void:
+	var e := _ease_out(_art_p)
+	var sides: int = maxi(3, 36 - int(e * 30.0))
+	_poly(Vector2.ZERO, u * 0.16 * e, sides, _art_t * 0.03, Color(INK.r, INK.g, INK.b, 0.08), 2.5, e)
+	var rp := fposmod(_art_t * 0.35, 1.0)
+	draw_arc(Vector2.ZERO, u * 0.16 + u * 0.1 * rp, 0.0, TAU, 56, Color(GOLD.r, GOLD.g, GOLD.b, (1.0 - rp) * 0.5 * e), 2.0, true)
+	var rp2 := fposmod(_art_t * 0.35 + 0.5, 1.0)
+	draw_arc(Vector2.ZERO, u * 0.16 + u * 0.1 * rp2, 0.0, TAU, 56, Color(GOLD.r, GOLD.g, GOLD.b, (1.0 - rp2) * 0.35 * e), 1.6, true)
+	for i in sides:
+		var a := TAU * float(i) / float(sides)
+		var p := Vector2(cos(a), sin(a)) * u * 0.16 * e
+		var pulse := 0.5 + 0.5 * sin(_art_t * 2.5 + i * 0.6)
+		_sparkle(p, 1.8 + 0.8 * pulse, GOLD, 0.7 * e)
+	var pp := _ease_out_back(_seg(_art_p, 0.3, 1.0))
+	if pp > 0.0:
+		_sym(Vector2.ZERO, "π", int(u * 0.08 * (0.8 + 0.2 * pp)), Color(INK.r, INK.g, INK.b, 0.85), pp)
+		_sym(Vector2(0, -u * 0.3), "n → ∞", int(u * 0.05), Color(GOLD.r, GOLD.g, GOLD.b, 0.45 * (1.0 - e * 0.5)), pp)
+	_draw_pi_character(Vector2(-u * 0.42, u * 0.28), u * 0.09, 0.0, _seg(_art_p, 0.4, 0.9))
+	_cam_target_zoom = 1.0 + 0.08 * e
+	if e > 0.25 and e < 0.35:
+		_cam_shake = 1.5
+
+func _scene_circle(u: float) -> void:
+	var e := _ease_out(_art_p)
+	var rad := u * 0.22 * (0.7 + 0.3 * e)
+	var pulse := 1.0 + 0.02 * sin(_art_t * 1.5)
+	draw_arc(Vector2.ZERO, rad * pulse, 0.0, TAU, 96, Color(GOLD.r, GOLD.g, GOLD.b, 0.8 * e), 3.0, true)
+	draw_arc(Vector2.ZERO, rad * pulse * 0.9, 0.0, TAU, 80, Color(GOLD.r, GOLD.g, GOLD.b, 0.3 * e), 1.5, true)
+	_draw_pi_character(Vector2.ZERO, rad * 0.55, 0.0, e)
+	for k in 12:
+		var a := _art_t * 0.5 + TAU * float(k) / 12.0
+		var pr := rad * (1.15 + 0.08 * sin(_art_t * 2.0 + k))
+		_sparkle(Vector2(cos(a), sin(a)) * pr, 2.4, GOLD, 0.7 * e)
+	_cam_target_zoom = 1.0 + 0.06 * e
+
+func _scene_constants(u: float) -> void:
+	var e := _ease_out(_art_p)
+	var syms := ["e", "i", "π", "1", "0"]
+	var rad := u * 0.2
+	draw_arc(Vector2.ZERO, rad * e, 0.0, TAU, 64, Color(GOLD.r, GOLD.g, GOLD.b, 0.35 * e), 2.0, true)
+	for i in 5:
+		var local := _seg(_art_p, float(i) * 0.06, 0.8)
+		if local <= 0.0:
+			continue
+		var ee := _ease_out(local)
+		var a := -PI / 2.0 + TAU * float(i) / 5.0 + _art_t * 0.1
+		var rr := lerpf(rad * 1.8, rad, ee)
+		var p := Vector2(cos(a), sin(a)) * rr
+		_sym(p, syms[i], int(u * 0.085 * (0.8 + 0.2 * ee)), INK, clampf(local * 1.5, 0.0, 1.0))
+		draw_line(Vector2.ZERO, p, Color(GOLD.r, GOLD.g, GOLD.b, 0.2 * ee), 1.5, true)
+	var pulse := 0.5 + 0.5 * sin(_art_t * 3.0)
+	draw_circle(Vector2.ZERO, u * 0.025 * (0.7 + 0.5 * pulse) * e, GOLD)
+	for k in 10:
+		var a := _art_t * 0.6 + TAU * float(k) / 10.0
+		_sparkle(Vector2(cos(a), sin(a)) * rad * 1.1, 2.0, GOLD, 0.4 * e)
+	_cam_target_zoom = 1.0 + 0.08 * e
+
+func _scene_formula(u: float) -> void:
+	var e := _ease_out(_art_p)
+	var ring_p := _ease_out_back(_seg(_art_p, 0.0, 0.6))
+	if ring_p > 0.0:
+		draw_arc(Vector2.ZERO, u * 0.22 * (0.8 + 0.2 * ring_p), 0.0, TAU, 64, Color(GOLD.r, GOLD.g, GOLD.b, 0.35 * ring_p), 2.4, true)
+		for k in 4:
+			var a := _art_t * 0.8 + TAU * float(k) / 4.0
+			_sparkle(Vector2(cos(a), sin(a)) * u * 0.22 * (0.8 + 0.2 * ring_p), 2.6, GOLD, 0.8 * ring_p)
+	var fs: int = int(u * 0.09)
+	var sup_fs: int = int(fs * 0.62)
+	var text_full := "e"
+	var sup := "(iπ)"
+	var rest := " + 1 = 0"
+	var w_e := _font.get_string_size(text_full, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var w_sup := _font.get_string_size(sup, HORIZONTAL_ALIGNMENT_LEFT, -1, sup_fs).x
+	var w_rest := _font.get_string_size(rest, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var total := w_e + w_sup + w_rest
+	var show_w := _ease_out(_seg(_art_p, 0.15, 1.0)) * total
+	var base_x := -total * 0.5
+	var base_y := fs * 0.35
+	if show_w > 0.0:
+		draw_string(_font, Vector2(base_x, base_y), text_full, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, GOLD)
+	if show_w > w_e:
+		draw_string(_font, Vector2(base_x + w_e, base_y - fs * 0.4), sup, HORIZONTAL_ALIGNMENT_LEFT, -1, sup_fs, GOLD)
+	if show_w > w_e + w_sup:
+		var rest_vis: float = clampf(show_w - w_e - w_sup, 0.0, w_rest)
+		var vis := ""
+		for ci in rest.length():
+			var sub := rest.substr(0, ci + 1)
+			if _font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x <= rest_vis + 0.01:
+				vis = sub
+			else:
+				break
+		if vis != "":
+			draw_string(_font, Vector2(base_x + w_e + w_sup, base_y), vis, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, GOLD)
+	for k in 12:
+		var a := _art_t * 0.5 + TAU * float(k) / 12.0
+		_sparkle(Vector2(cos(a), sin(a)) * u * 0.28 * e, 2.0, GOLD, 0.4 * e)
+	_cam_target_zoom = 1.0 + 0.1 * e
+
+func _scene_whole_page(u: float) -> void:
+	var e := _ease_out(_art_p)
+	var fade := 1.0 - e
+	if fade > 0.0:
+		draw_line(Vector2(-u * 0.4, 0), Vector2(u * 0.4, 0), Color(GOLD.r, GOLD.g, GOLD.b, fade * 0.8), 3.0, true)
+	var grow := _ease_out(_seg(_art_p, 0.1, 1.0))
+	var half := u * 0.35 * grow
+	draw_line(Vector2(-half, 0), Vector2(half, 0), GOLD, 3.5, true)
+	var cp := _ease_out_back(_seg(_art_p, 0.3, 0.9))
+	if cp > 0.0:
+		draw_arc(Vector2.ZERO, u * 0.1 * cp, 0.0, TAU, 48, Color(GOLD.r, GOLD.g, GOLD.b, cp), 2.4, true)
+		draw_circle(Vector2.ZERO, u * 0.025 * cp, GOLD)
+		for k in 8:
+			var a := TAU * float(k) / 8.0 + _art_t * 0.4
+			var pr := u * 0.1 + u * 0.06 * fposmod(_art_t * 0.35 + float(k) * 0.13, 1.0)
+			_sparkle(Vector2(cos(a), sin(a)) * pr, 2.0, GOLD, 0.6 * (1.0 - fposmod(_art_t * 0.35 + k * 0.13, 1.0)))
+		_draw_pi_character(Vector2(0, sin(_art_t * 1.5) * u * 0.008), u * 0.09, 0.0, cp)
+	_cam_target_zoom = 1.0 + 0.05 * e
