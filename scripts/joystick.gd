@@ -9,6 +9,18 @@ var base_pos := Vector2.ZERO
 var rest_pos := Vector2.ZERO
 var _r := 110.0
 
+var vis := 0.0:
+	set(v):
+		vis = v
+		queue_redraw()
+var _tw: Tween
+
+func _fade(to: float, t: float) -> void:
+	if _tw:
+		_tw.kill()
+	_tw = create_tween()
+	_tw.tween_property(self, "vis", to, t)
+
 func _ready():
 	add_to_group("joystick")
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -57,6 +69,7 @@ func _input(event):
 
 func _begin(pos: Vector2):
 	active = true
+	_fade(1.0, 0.12)
 	if bool(Game.settings.joy_float):
 		base_pos = Vector2(clampf(pos.x, _r, size.x - _r), clampf(pos.y, _r, size.y - _r))
 	else:
@@ -79,11 +92,24 @@ func _release():
 	using_mouse = false
 	output = Vector2.ZERO
 	knob_offset = Vector2.ZERO
-	base_pos = rest_pos
+	_fade(0.0, 0.22)
+	_tw.finished.connect(func(): if not active: base_pos = rest_pos)
 	queue_redraw()
 
 func _draw():
-	var a = 1.0 if active else 0.45
-	draw_circle(base_pos, _r, Color(1, 1, 1, 0.06 * a))
-	draw_arc(base_pos, _r, 0, TAU, 48, UI.ca(UI.CYAN, 0.5 * a), 2)
-	draw_circle(base_pos + knob_offset, _r * 0.4, UI.ca(UI.CYAN, 0.6 * a))
+	if vis <= 0.01:
+		return
+	var r := _r * (0.88 + 0.12 * vis)
+	var c := UI.CYAN
+	draw_circle(base_pos, r, UI.ca(c, 0.07 * vis))
+	draw_arc(base_pos, r, 0, TAU, 64, UI.ca(c, 0.55 * vis), 3.0, true)
+	draw_arc(base_pos, r * 0.62, 0, TAU, 48, UI.ca(c, 0.18 * vis), 1.5, true)
+	for i in 4:
+		var d := Vector2.from_angle(TAU * i / 4.0)
+		draw_line(base_pos + d * r * 0.84, base_pos + d * r * 0.98, UI.ca(c, 0.6 * vis), 3.0, true)
+	var kp := base_pos + knob_offset
+	var kr := _r * 0.4
+	draw_circle(kp + Vector2(0, 4), kr, Color(0, 0, 0, 0.12 * vis))
+	draw_circle(kp, kr, UI.ca(c, 0.85 * vis))
+	draw_arc(kp, kr, 0, TAU, 32, Color(1, 1, 1, 0.9 * vis), 2.5, true)
+	draw_circle(kp - Vector2(kr * 0.25, kr * 0.25), kr * 0.25, Color(1, 1, 1, 0.45 * vis))

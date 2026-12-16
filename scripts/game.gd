@@ -7,6 +7,9 @@ const LEVEL_NAMES = ["Контрольная клетка", "Золотое се
 const ENDLESS_BOSSES = ["boss_triangle", "boss_square", "boss_pentagon", "boss_golden", "boss_limit"]
 const ENDLESS_NAMES = ["Треугольник", "Контрольная клетка", "Пятиугольник", "Золотое сечение", "Предел"]
 
+const FORCE_MOBILE := false
+const MOBILE_SCALE := 1.2
+
 @export_enum("endless", "level") var mode := "endless"
 @export var stage_id := 1
 
@@ -61,6 +64,8 @@ func _ready():
 	rng.randomize()
 	diff = [0.8, 1.0, 1.3][int(Game.settings.difficulty)]
 	_build_world()
+	_apply_mobile_scale()
+	get_window().size_changed.connect(_apply_mobile_scale)
 	stage = stage_id if mode == "level" else 1
 	_init_stats()
 	if Game.carry.get("resume_at_boss", false):
@@ -104,6 +109,17 @@ func _ready():
 		_start_wave(1)
 	running = true
 
+func _apply_mobile_scale() -> void:
+	var w := get_window()
+	var f := 1.0
+	if OS.has_feature("mobile") or FORCE_MOBILE:
+		var a := float(w.size.x) / maxf(float(w.size.y), 1.0)
+		f = clampf(0.55 * a, 1.0, MOBILE_SCALE)
+	if absf(w.content_scale_factor - f) > 0.001:
+		w.content_scale_factor = f
+	if camera:
+		camera.zoom = Vector2.ONE / f
+
 func _build_world():
 	var sf = Node2D.new()
 	sf.set_script(preload("res://scripts/map.gd"))
@@ -121,6 +137,7 @@ func _build_world():
 	camera.limit_bottom = int(Game.ARENA.end.y)
 	add_child(camera)
 	camera.make_current()
+	camera.zoom = Vector2.ONE / get_window().content_scale_factor
 
 func _init_stats():
 	var p = Game.perm
@@ -179,6 +196,7 @@ func _separate_enemies():
 
 func _process(delta):
 	if not running or paused: return
+	camera.zoom = Vector2.ONE / get_window().content_scale_factor
 	time += delta
 	if shake_amt > 0:
 		shake_amt = maxf(0, shake_amt - delta * 30)
@@ -588,6 +606,7 @@ func _soft_resume() -> void:
 
 func _exit_tree():
 	Engine.time_scale = 1.0
+	get_window().content_scale_factor = 1.0
 
 func quit_to_menu():
 	Game.stage = 1
