@@ -28,7 +28,7 @@ func _physics_process(delta):
 	t += delta
 	hit_t = maxf(0.0, hit_t - delta)
 	if state == 0:
-		if t >= 1.0: _burst()
+		if t >= 0.75: _burst()
 	else:
 		life -= delta
 		touch_cd = maxf(0.0, touch_cd - delta)

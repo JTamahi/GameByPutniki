@@ -3,7 +3,7 @@ extends Node
 var splash_shown := false
 
 const ARENA = Rect2(0, 0, 2400, 1600)
-const VERSION = "1.0.0"
+const VERSION = "1.1.0"
 const AUTHORS = ["Азизов Абдульазиз", "Обыденный Альфред"]
 const SAVE_PATH = "user://predel_save.json"
 
@@ -63,3 +63,18 @@ func record_run(score: int, wave: int, earned: int, won := false, scene := "res:
 	if wave > best_wave: best_wave = wave
 	credits += earned
 	save_game()
+
+func perm_refund() -> int:
+	var total := 0
+	for k in perm:
+		for i in int(perm[k]):
+			total += 40 * (i + 1) * (i + 1)
+	return total
+
+func reset_perm() -> int:
+	var back := perm_refund()
+	credits += back
+	for k in perm:
+		perm[k] = 0
+	save_game()
+	return back

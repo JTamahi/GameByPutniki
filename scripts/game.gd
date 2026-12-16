@@ -1,6 +1,6 @@
 extends Node2D
 
-const BOSS_WAVE := 2
+const BOSS_WAVE := 5
 const MAX_STAGE := 3
 const LEVEL_BOSSES = ["boss_square", "boss_golden", "boss_limit"]
 const LEVEL_NAMES = ["Контрольная клетка", "Золотое сечение", "Предел"]
@@ -49,6 +49,8 @@ var shots := 0
 var crit_hits := 0
 var _ramp := 0
 var _resuming := false
+var boss_alive := false
+var trickle_cd := 3.0
 
 var enemy_scene = preload("res://scenes/Enemy.tscn")
 var pickup_scene = preload("res://scenes/Pickup.tscn")
@@ -122,7 +124,7 @@ func _init_stats():
 	stats = {
 		"hp": 100 + p.hp * 20,
 		"speed": 260 + p.speed * 18,
-		"damage": 100 + p.damage * 3,
+		"damage": 10 + p.damage * 3,
 		"fire_interval": maxf(0.12, 0.45 - p.firerate * 0.05),
 		"multishot": 1, "pierce": 0, "crit": 0.05,
 		"magnet": 140 + p.magnet * 30,
@@ -185,6 +187,12 @@ func _process(delta):
 				to_spawn -= 1
 			spawn_timer = spawn_interval
 			if to_spawn <= 0: spawning = false
+	if boss_alive and not spawning:
+		trickle_cd -= delta
+		if trickle_cd <= 0.0:
+			trickle_cd = randf_range(2.8, 4.2)
+			if _regular_count() < 8:
+				_spawn_enemy()
 	if not spawning and to_spawn <= 0 and alive_enemies <= 0 and _no_enemies() and between_waves <= 0:
 		_wave_complete()
 	if between_waves > 0:
@@ -193,15 +201,22 @@ func _process(delta):
 			_start_wave(wave + 1)
 	if hud: hud.update_hud()
 
+func _regular_count() -> int:
+	var c := 0
+	for e in enemies_root.get_children():
+		if not e.is_boss and not e.is_queued_for_deletion():
+			c += 1
+	return c
+
 func _start_wave(n: int):
 	wave = n
-	var base = 6 + n * 3
+	var base = 8 + int(3.5 * n)
 	to_spawn = base
-	spawn_interval = maxf(0.25, 1.1 - n * 0.06)
+	spawn_interval = maxf(0.2, 1.0 - n * 0.05)
 	spawning = true
 	spawn_timer = 0.3
 	if _is_boss_wave(n):
-		to_spawn = int(base * 0.5)
+		to_spawn = int(base * 0.3)
 		_spawn_boss()
 	var t = "ВОЛНА %d" % n
 	if n == 1 and mode == "level": t = "УРОВЕНЬ %d\nВОЛНА 1" % stage
@@ -220,6 +235,12 @@ func _spawn_boss():
 	e.player = player
 	enemies_root.add_child(e)
 	e.setup(_boss_kind(), _hp_wave(), diff)
+	if mode == "endless":
+		var cyc := maxi(int(wave / float(BOSS_WAVE)) - 1, 0)
+		e.hp *= 1.0 + 0.12 * cyc
+		e.max_hp = e.hp
+	boss_alive = true
+	trickle_cd = 3.0
 	e.killed.connect(_on_enemy_killed)
 	alive_enemies += 1
 	if hud:
@@ -260,13 +281,23 @@ func _spawn_enemy() -> bool:
 	if alive_enemies >= _max_alive():
 		return false
 	var kind = _pick_kind()
-	var e = enemy_scene.instantiate()
-	e.position = _spawn_pos()
-	e.player = player
-	enemies_root.add_child(e)
-	e.setup(kind, _hp_wave(), diff)
-	e.killed.connect(_on_enemy_killed)
-	alive_enemies += 1
+	var n := randi_range(2, 3) if kind == "tri_pink" else 1
+	var base_pos := _spawn_pos()
+	for i in n:
+		if i > 0 and (alive_enemies >= _max_alive() or _count_kind("tri_pink") >= 25):
+			break
+		var e = enemy_scene.instantiate()
+		var p := base_pos
+		if i > 0:
+			p += Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(20.0, 50.0)
+			p.x = clampf(p.x, Game.ARENA.position.x + 30, Game.ARENA.end.x - 30)
+			p.y = clampf(p.y, Game.ARENA.position.y + 30, Game.ARENA.end.y - 30)
+		e.position = p
+		e.player = player
+		enemies_root.add_child(e)
+		e.setup(kind, _hp_wave(), diff)
+		e.killed.connect(_on_enemy_killed)
+		alive_enemies += 1
 	return true
 
 func _spawn_pos() -> Vector2:
@@ -291,6 +322,7 @@ func _on_enemy_killed(enemy, expc, cred):
 	pickups_root.add_child(pk)
 	_explode(enemy.global_position, enemy.color, enemy.radius)
 	if enemy.is_boss:
+		boss_alive = false
 		shake(14.0)
 	if enemy.kind == "pentagon":
 		alive_enemies += 3
@@ -580,7 +612,7 @@ func spawn_cells(n: int):
 	var tries := 0
 	while made < n and tries < 80:
 		tries += 1
-		if get_tree().get_nodes_in_group("cell_any").size() >= 12: break
+		if get_tree().get_nodes_in_group("cell_any").size() >= 15: break
 		var off: Vector2
 		if made == 0: off = Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0, 40)
 		elif made == 1: off = Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(140, 200)

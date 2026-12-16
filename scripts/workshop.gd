@@ -4,6 +4,8 @@ var cred_lbl: Label
 var grid: GridContainer
 var animated := false
 var on_back := Callable()
+var reset_btn: Button
+var confirm_panel: Control
 
 const ITEMS = [
 	{"key": "damage", "name": "Урон", "desc": "+3 урона за уровень", "glyph": "Δ"},
@@ -38,9 +40,13 @@ func _ready():
 	grid.add_theme_constant_override("h_separation", 16)
 	grid.add_theme_constant_override("v_separation", 16)
 	v.add_child(grid)
-	var back = UI.button("НАЗАД", _go_back)
-	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	v.add_child(back)
+	var brow := HBoxContainer.new()
+	brow.add_theme_constant_override("separation", 12)
+	brow.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(brow)
+	brow.add_child(UI.button("НАЗАД", _go_back))
+	reset_btn = UI.button("СБРОСИТЬ ВСЁ", _ask_reset)
+	brow.add_child(reset_btn)
 	_refresh()
 	animated = true
 
@@ -71,6 +77,7 @@ func _val(key: String, lvl: int) -> String:
 func _refresh():
 	for c in grid.get_children(): c.queue_free()
 	cred_lbl.text = "Символы: %d" % Game.credits
+	reset_btn.disabled = Game.perm_refund() == 0
 	var i = 0
 	for it in ITEMS:
 		var card = _card(it)
@@ -145,3 +152,58 @@ func _buy(key: String):
 	if Game.buy_perm(key): Sfx.play("level", 0.6)
 	else: Sfx.play("hurt", 0.4)
 	_refresh()
+
+func _ask_reset():
+	if is_instance_valid(confirm_panel):
+		return
+	confirm_panel = Control.new()
+	confirm_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(confirm_panel)
+	var dim := ColorRect.new()
+	dim.color = Color(0.97, 0.96, 0.94, 0.85)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	confirm_panel.add_child(dim)
+	var cc := CenterContainer.new()
+	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	confirm_panel.add_child(cc)
+	var card := PanelContainer.new()
+	cc.add_child(card)
+	var cv := VBoxContainer.new()
+	cv.add_theme_constant_override("separation", 16)
+	card.add_child(cv)
+	cv.add_child(UI.title("СБРОСИТЬ МАСТЕРСКУЮ?", 32))
+	var sub := UI.label("Все улучшения обнулятся.\nВернётся символов: %d" % Game.perm_refund(), 20, UI.DIM)
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cv.add_child(sub)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	cv.add_child(row)
+	var yes := UI.button("Сбросить", _do_reset)
+	yes.custom_minimum_size = Vector2(200, 54)
+	row.add_child(yes)
+	var no := UI.button("Отмена", _close_confirm)
+	no.custom_minimum_size = Vector2(200, 54)
+	row.add_child(no)
+	confirm_panel.modulate.a = 0.0
+	card.scale = Vector2(0.9, 0.9)
+	await get_tree().process_frame
+	if not is_instance_valid(confirm_panel):
+		return
+	card.pivot_offset = card.size * 0.5
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(confirm_panel, "modulate:a", 1.0, 0.18)
+	tw.tween_property(card, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+func _close_confirm():
+	if is_instance_valid(confirm_panel):
+		confirm_panel.queue_free()
+	confirm_panel = null
+
+func _do_reset():
+	Game.reset_perm()
+	Sfx.play("level", 0.6)
+	_close_confirm()
+	animated = false
+	_refresh()
+	animated = true

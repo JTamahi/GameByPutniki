@@ -106,7 +106,7 @@ func _show_modes():
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_child(row)
 	row.add_child(UI.card("СЮЖЕТНЫЙ РЕЖИМ", "Три главы с историей π и боссом в конце каждой. Пройдите их все, чтобы дойти до Предела.\n\nУлучшения Мастерской символов здесь не действуют.", UI.CYAN, func(): UI.crumple_flip(func(): return modes_panel, true, _open_story_under, _hide_modes), Vector2(370, 240)))
-	row.add_child(UI.card("БЕСКОНЕЧНЫЙ РЕЖИМ", "Волны без конца, босс каждые 10 волн. Враги крепчают, нужно продержаться как можно дольше.\n\nРекорд: %d" % Game.high_score, UI.MAGENTA, func():
+	row.add_child(UI.card("БЕСКОНЕЧНЫЙ РЕЖИМ", "Волны без конца, босс каждые 5 волн. Враги крепчают, нужно продержаться как можно дольше.\n\nРекорд: %d" % Game.high_score, UI.MAGENTA, func():
 		UI.ink_to_scene("res://scenes/Game.tscn"), Vector2(370, 220)))
 	v.add_child(UI.diff_picker())
 	var back = UI.button("НАЗАД", func(): UI.flip(func(): return modes_panel, false, Callable(), _hide_modes))
