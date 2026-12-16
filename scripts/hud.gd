@@ -21,6 +21,7 @@ var lvl_hint: Label
 var UPG_COL := {"dmg": UI.RED, "rate": UI.AMBER, "multi": UI.VIOLET, "speed": UI.GREEN, "hp": UI.GREEN, "magnet": UI.CYAN, "pierce": UI.MAGENTA, "crit": UI.AMBER}
 var UPG_GLYPH := {"dmg": "Δ", "rate": "λ", "multi": "Σ", "speed": "ω", "hp": "+", "magnet": "μ", "pierce": "θ", "crit": "π"}
 var settings_menu: VBoxContainer
+var bestiary_page
 
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -124,6 +125,7 @@ func _build():
 	left.add_child(psub)
 	left.add_child(UI.primary_button("Продолжить", func(): game.toggle_pause()))
 	left.add_child(UI.button("Настройки", func(): _pause_page(true)))
+	left.add_child(UI.button("Справочник", _open_bestiary))
 	left.add_child(UI.button("В меню", func(): game.quit_to_menu()))
 	pause_menu.add_child(VSeparator.new())
 	stats_box = VBoxContainer.new()
@@ -138,6 +140,25 @@ func _build():
 	settings_menu.add_child(UI.title("НАСТРОЙКИ", 36))
 	UI.build_settings(settings_menu)
 	settings_menu.add_child(UI.button("Назад", func(): _pause_page(false)))
+
+func _open_bestiary():
+	if is_instance_valid(bestiary_page):
+		return
+	bestiary_page = load("res://scripts/bestiary.gd").new()
+	bestiary_page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bestiary_page.set("on_back", _close_bestiary)
+	pause_panel.add_child(bestiary_page)
+	bestiary_page.modulate.a = 0.0
+	create_tween().tween_property(bestiary_page, "modulate:a", 1.0, 0.2)
+
+func _close_bestiary():
+	if not is_instance_valid(bestiary_page):
+		return
+	var p = bestiary_page
+	bestiary_page = null
+	var tw := create_tween()
+	tw.tween_property(p, "modulate:a", 0.0, 0.15)
+	tw.tween_callback(p.queue_free)
 
 func _pause_page(settings: bool):
 	pause_menu.visible = not settings
@@ -255,6 +276,9 @@ func hide_level_up():
 	level_panel.visible = false
 
 func show_pause(v: bool):
+	if is_instance_valid(bestiary_page):
+		bestiary_page.queue_free()
+		bestiary_page = null
 	_pause_page(false)
 	pause_panel.visible = v
 	if v: _fill_pause_stats()

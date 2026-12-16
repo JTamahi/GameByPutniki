@@ -54,8 +54,17 @@ func _build_menu():
 	v.add_child(stats)
 	v.add_child(UI.primary_button("ИГРАТЬ", func(): UI.flip(func(): return modes_panel, true, _show_modes)))
 	v.add_child(UI.button("МАСТЕРСКАЯ ФОРМУЛ", func(): UI.flip(func(): return page, true, _open_page.bind("res://scenes/Workshop.tscn"))))
-	v.add_child(UI.button("НАСТРОЙКИ", func(): UI.flip(func(): return settings_panel, true, _show_settings)))
-	v.add_child(UI.button("ОБ ИГРЕ", func(): UI.flip(func(): return page, true, _open_page.bind("res://scenes/About.tscn"))))
+	v.add_child(UI.button("СПРАВОЧНИК", func(): UI.flip(func(): return page, true, _open_book)))
+	var pair := HBoxContainer.new()
+	pair.add_theme_constant_override("separation", 8)
+	v.add_child(pair)
+	var b_set = UI.button("НАСТРОЙКИ", func(): UI.flip(func(): return settings_panel, true, _show_settings))
+	var b_about = UI.button("ОБ ИГРЕ", func(): UI.flip(func(): return page, true, _open_page.bind("res://scenes/About.tscn")))
+	for b in [b_set, b_about]:
+		b.custom_minimum_size = Vector2(0, 54)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.clip_text = true
+		pair.add_child(b)
 	v.add_child(UI.button("ВЫХОД", func(): _confirm_quit()))
 	var ver = UI.label("v%s · byPutniki" % Game.VERSION, 14, UI.DIM)
 	ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -104,6 +113,12 @@ func _show_modes():
 	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(back)
 	
+func _open_book():
+	page = load("res://scripts/bestiary.gd").new()
+	page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	page.set("on_back", _close_page)
+	add_child(page)
+
 func _show_story_levels():
 	modes_panel.visible = false
 
