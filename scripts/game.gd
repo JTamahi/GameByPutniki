@@ -414,6 +414,7 @@ func _advance_story():
 		}
 		get_tree().change_scene_to_file("res://scenes/Cutscene.tscn")
 	else:
+		Game.record_run(score, wave, run_credits, true, scene_file_path)
 		Game.pending_cutscene = {
 			"story_key": "finale",
 			"next_scene": "res://scenes/GameOver.tscn"
