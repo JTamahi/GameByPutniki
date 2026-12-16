@@ -4,6 +4,15 @@ var settings_panel: Control
 var quit_panel: Control
 var modes_panel: Control
 var story_panel: Control
+var quit_card: Control
+var page
+
+const EGGS := [
+	"lim 1/n = 0\nа мы скоро увидимся",
+	"π ещё вернётся",
+	"e^(iπ) + 1 = 0\nдо встречи",
+	"Предел недостижим.\nНо ты был близко.",
+]
 
 func _ready():
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -44,9 +53,9 @@ func _build_menu():
 	stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(stats)
 	v.add_child(UI.primary_button("ИГРАТЬ", func(): UI.flip(func(): return modes_panel, true, _show_modes)))
-	v.add_child(UI.button("МАСТЕРСКАЯ ФОРМУЛ", func(): get_tree().change_scene_to_file("res://scenes/Workshop.tscn")))
-	v.add_child(UI.button("НАСТРОЙКИ", func(): _show_settings()))
-	v.add_child(UI.button("ОБ ИГРЕ", func(): get_tree().change_scene_to_file("res://scenes/About.tscn")))
+	v.add_child(UI.button("МАСТЕРСКАЯ ФОРМУЛ", func(): UI.flip(func(): return page, true, _open_page.bind("res://scenes/Workshop.tscn"))))
+	v.add_child(UI.button("НАСТРОЙКИ", func(): UI.flip(func(): return settings_panel, true, _show_settings)))
+	v.add_child(UI.button("ОБ ИГРЕ", func(): UI.flip(func(): return page, true, _open_page.bind("res://scenes/About.tscn"))))
 	v.add_child(UI.button("ВЫХОД", func(): _confirm_quit()))
 	var ver = UI.label("v%s · byPutniki" % Game.VERSION, 14, UI.DIM)
 	ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -89,7 +98,8 @@ func _show_modes():
 	v.add_child(row)
 	row.add_child(UI.card("СЮЖЕТНЫЙ РЕЖИМ", "Три главы с историей π и боссом в конце каждой. Пройдите их все, чтобы дойти до Предела.\n\nУлучшения Мастерской символов здесь не действуют.", UI.CYAN, func(): UI.crumple_flip(func(): return modes_panel, true, _open_story_under, _hide_modes), Vector2(370, 240)))
 	row.add_child(UI.card("БЕСКОНЕЧНЫЙ РЕЖИМ", "Волны без конца, босс каждые 10 волн. Враги крепчают, нужно продержаться как можно дольше.\n\nРекорд: %d" % Game.high_score, UI.MAGENTA, func():
-		get_tree().change_scene_to_file("res://scenes/Game.tscn"), Vector2(370, 220)))
+		UI.ink_to_scene("res://scenes/Game.tscn"), Vector2(370, 220)))
+	v.add_child(UI.diff_picker())
 	var back = UI.button("НАЗАД", func(): UI.flip(func(): return modes_panel, false, Callable(), _hide_modes))
 	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(back)
@@ -173,7 +183,7 @@ func _start_story_level(level: int):
 		"story_key": key,
 		"next_scene": "res://scenes/Level%d.tscn" % level
 	}
-	get_tree().change_scene_to_file("res://scenes/Cutscene.tscn")
+	UI.ink_to_scene("res://scenes/Cutscene.tscn")
 
 func _show_settings():
 	if settings_panel:
@@ -198,11 +208,15 @@ func _show_settings():
 	cc.add_child(v)
 	v.add_child(UI.title("НАСТРОЙКИ", 40))
 	UI.build_settings(v)
-	v.add_child(UI.button("НАЗАД", func(): settings_panel.visible = false))
-	
+	v.add_child(UI.button("НАЗАД", func(): UI.flip(func(): return settings_panel, false, Callable(), _hide_settings)))
+
+func _hide_settings():
+	settings_panel.visible = false
+
 func _confirm_quit():
 	if quit_panel:
 		quit_panel.visible = true
+		_pop_quit()
 		return
 	quit_panel = Control.new()
 	quit_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -215,21 +229,74 @@ func _confirm_quit():
 	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	quit_panel.add_child(cc)
 	var card = PanelContainer.new()
+	quit_card = card
 	cc.add_child(card)
 	var v = VBoxContainer.new()
 	v.add_theme_constant_override("separation", 18)
 	card.add_child(v)
 	v.add_child(UI.title("ВЫЙТИ ИЗ ИГРЫ?", 34))
-	var sub = UI.label("Вы уверены?", 20, UI.DIM)
+	var sub = UI.label("Лист будет смят и выброшен", 20, UI.DIM)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(sub)
 	var row = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_child(row)
-	var yes = UI.button("Да", func(): get_tree().quit())
-	yes.custom_minimum_size = Vector2(200, 54)
+	var yes = UI.button("Смять и выйти", _crumple_quit)
+	yes.custom_minimum_size = Vector2(220, 54)
 	row.add_child(yes)
-	var no = UI.button("Отмена", func(): quit_panel.visible = false)
-	no.custom_minimum_size = Vector2(200, 54)
+	var no = UI.button("Остаться", func(): quit_panel.visible = false)
+	no.custom_minimum_size = Vector2(220, 54)
 	row.add_child(no)
+	_pop_quit()
+
+func _pop_quit():
+	quit_panel.modulate.a = 0.0
+	quit_card.scale = Vector2(0.85, 0.85)
+	quit_card.rotation = -0.04
+	await get_tree().process_frame
+	quit_card.pivot_offset = quit_card.size * 0.5
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(quit_panel, "modulate:a", 1.0, 0.18)
+	tw.tween_property(quit_card, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(quit_card, "rotation", 0.0, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+func _crumple_quit():
+	quit_panel.visible = false
+	UI.crumple_flip(func(): return self, true, _bg_under, _quit_later)
+
+func _bg_under():
+	var cl := CanvasLayer.new()
+	cl.layer = -1
+	get_tree().root.add_child(cl)
+	var holder := Control.new()
+	cl.add_child(holder)
+	UI.add_bg(holder)
+	var note := UI.label(EGGS.pick_random(), 38, UI.CYAN)
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	note.modulate.a = 0.0
+	holder.add_child(note)
+	note.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var tw := note.create_tween()
+	tw.tween_interval(0.3)
+	tw.tween_property(note, "modulate:a", 1.0, 0.3)
+
+func _quit_later():
+	visible = false
+	await get_tree().create_timer(0.7).timeout
+	get_tree().quit()
+
+func _open_page(path: String):
+	page = load(path).instantiate()
+	page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	page.set("on_back", _close_page)
+	add_child(page)
+
+func _close_page():
+	UI.flip(func(): return page, false, Callable(), _free_page)
+
+func _free_page():
+	if is_instance_valid(page):
+		page.queue_free()
+	page = null

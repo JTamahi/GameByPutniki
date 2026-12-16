@@ -1,5 +1,7 @@
 extends Control
 
+var on_back := Callable()
+
 func _ready():
 	theme = UI.theme
 	UI.add_bg(self)
@@ -19,4 +21,10 @@ func _ready():
 	v.add_child(UI.label("Дисциплина: Разработка мобильных приложений", 18, UI.DIM))
 	v.add_child(UI.label("Технологии: Godot 4.8, GDScript", 18, UI.DIM))
 	v.add_child(UI.label("Платформа: Android", 18, UI.DIM))
-	v.add_child(UI.button("НАЗАД", func(): get_tree().change_scene_to_file("res://scenes/MainMenu.tscn")))
+	v.add_child(UI.button("НАЗАД", _go_back))
+
+func _go_back():
+	if on_back.is_valid():
+		on_back.call()
+	else:
+		get_tree().change_scene_to_file("res://scenes/MainMenu.tscn")

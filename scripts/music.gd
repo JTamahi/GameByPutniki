@@ -52,3 +52,7 @@ func _play(key: String) -> void:
 func _on_finished() -> void:
 	if _next != "":
 		_play(_next)
+		
+func apply_volume() -> void:
+	if _player:
+		_player.volume_db = _vol()

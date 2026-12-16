@@ -3,6 +3,7 @@ extends Control
 var cred_lbl: Label
 var grid: GridContainer
 var animated := false
+var on_back := Callable()
 
 const ITEMS = [
 	{"key": "damage", "name": "Урон", "desc": "+3 урона за уровень", "glyph": "Δ"},
@@ -37,11 +38,17 @@ func _ready():
 	grid.add_theme_constant_override("h_separation", 16)
 	grid.add_theme_constant_override("v_separation", 16)
 	v.add_child(grid)
-	var back = UI.button("НАЗАД", func(): get_tree().change_scene_to_file("res://scenes/MainMenu.tscn"))
+	var back = UI.button("НАЗАД", _go_back)
 	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(back)
 	_refresh()
 	animated = true
+
+func _go_back():
+	if on_back.is_valid():
+		on_back.call()
+	else:
+		get_tree().change_scene_to_file("res://scenes/MainMenu.tscn")
 
 func _col(key: String) -> Color:
 	match key:

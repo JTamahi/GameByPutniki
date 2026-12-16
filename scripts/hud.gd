@@ -119,7 +119,7 @@ func _build():
 	left.custom_minimum_size = Vector2(250, 0)
 	pause_menu.add_child(left)
 	left.add_child(UI.title("ПАУЗА", 42))
-	var psub = UI.label("Забег на паузе", 16, UI.DIM)
+	var psub = UI.label("Забег на паузе · сложность: " + UI.DIFF_NAMES[int(Game.settings.difficulty)], 16, UI.DIM)
 	psub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	left.add_child(psub)
 	left.add_child(UI.primary_button("Продолжить", func(): game.toggle_pause()))

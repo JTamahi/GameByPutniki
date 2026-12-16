@@ -124,10 +124,12 @@ func build_settings(v: Container):
 	v.add_child(slider(Game.settings.music_vol, func(val):
 		Game.settings.music_vol = val
 		Sfx.apply_volumes()
+		Music.apply_volume()
 		Game.save_game()))
 	v.add_child(label("Звуки", 18, DIM))
 	v.add_child(slider(Game.settings.sfx_vol, func(val):
 		Game.settings.sfx_vol = val
+		Sfx.play("click", 1.0)
 		Game.save_game()))
 	var sh = button("", func(): pass)
 	sh.custom_minimum_size = Vector2(340, 54)
@@ -135,12 +137,6 @@ func build_settings(v: Container):
 	sh.text = "Тряска экрана: " + ("ВКЛ" if Game.settings.shake else "ВЫКЛ")
 	sh.pressed.connect(_toggle_shake.bind(sh))
 	v.add_child(sh)
-	var df = button("", func(): pass)
-	df.custom_minimum_size = Vector2(340, 54)
-	df.clip_text = true
-	df.text = "Сложность: " + DIFF_NAMES[int(Game.settings.difficulty)]
-	df.pressed.connect(_cycle_diff.bind(df))
-	v.add_child(df)
 	v.add_child(label("Джойстик", 18, DIM))
 	var jrow = HBoxContainer.new()
 	jrow.add_theme_constant_override("separation", 4)
@@ -175,10 +171,34 @@ func _toggle_shake(b: Button):
 	b.text = "Тряска экрана: " + ("ВКЛ" if Game.settings.shake else "ВЫКЛ")
 	Game.save_game()
 
-func _cycle_diff(b: Button):
-	Game.settings.difficulty = (int(Game.settings.difficulty) + 1) % 3
-	b.text = "Сложность: " + DIFF_NAMES[int(Game.settings.difficulty)]
+func diff_picker() -> Control:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	var cap := label("Сложность", 18, DIM)
+	cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(cap)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_child(row)
+	for i in DIFF_NAMES.size():
+		var b := button(DIFF_NAMES[i], _set_diff.bind(i))
+		b.custom_minimum_size = Vector2(160, 48)
+		b.toggle_mode = true
+		b.set_pressed_no_signal(i == int(Game.settings.difficulty))
+		b.set_meta("diff", i)
+		b.add_to_group("diff_btn")
+		row.add_child(b)
+	return box
+
+func _set_diff(i: int) -> void:
+	Game.settings.difficulty = i
 	Game.save_game()
+	_refresh_diff()
+
+func _refresh_diff() -> void:
+	for b in get_tree().get_nodes_in_group("diff_btn"):
+		b.set_pressed_no_signal(int(b.get_meta("diff")) == int(Game.settings.difficulty))
 
 func primary_button(text: String, cb: Callable) -> Button:
 	var b = button(text, cb)
@@ -927,3 +947,137 @@ func _warmup() -> void:
 		layer.add_child(r)
 	await get_tree().create_timer(0.6).timeout
 	layer.queue_free()
+
+var _ink_shader: Shader
+var _inking := false
+
+func _get_ink_shader() -> Shader:
+	if _ink_shader:
+		return _ink_shader
+	var s := Shader.new()
+	s.code = """
+shader_type canvas_item;
+uniform vec2 size = vec2(1280.0, 720.0);
+uniform vec2 center = vec2(640.0, 320.0);
+uniform float fall = 0.0;
+uniform float grow = 0.0;
+uniform float drain = 0.0;
+uniform float R = 1200.0;
+uniform vec4 ink : source_color = vec4(0.07, 0.10, 0.28, 1.0);
+
+float h(float x) {
+	return fract(sin(x * 127.1) * 43758.5453);
+}
+
+float vn(float x) {
+	float i = floor(x);
+	float f = fract(x);
+	return mix(h(i), h(i + 1.0), f * f * (3.0 - 2.0 * f));
+}
+
+void fragment() {
+	vec2 p = UV * size;
+	float m = 0.0;
+	if (grow <= 0.0) {
+		if (fall > 0.0) {
+			float py = mix(-60.0, center.y, fall);
+			float dx = p.x - center.x;
+			float dy = p.y - py;
+			float dc = length(vec2(dx, dy)) - 16.0;
+			float tl = 1.0;
+			if (dy < 0.0 && dy > -50.0) {
+				tl = abs(dx) - 16.0 * (1.0 + dy / 50.0);
+			}
+			m = max(1.0 - smoothstep(-1.0, 1.0, dc), 1.0 - smoothstep(-1.0, 1.0, tl));
+		}
+	} else {
+		vec2 dv = p - center;
+		float dist = length(dv);
+		float a = atan(dv.y, dv.x);
+		float wob = 0.06 * sin(a * 5.0 + 1.3) + 0.035 * sin(a * 9.0 + 4.1) + 0.015 * sin(a * 17.0 + 2.0);
+		float r = (16.0 + (R - 16.0) * grow) * (1.0 + wob * (1.0 - grow * 0.6));
+		m = 1.0 - smoothstep(r - 1.5, r + 0.5, dist);
+	}
+	float dm = 1.0;
+	if (drain > 0.0) {
+		float s = 0.5 * sin(p.x * 0.011 + 1.0) + 0.3 * sin(p.x * 0.023 + 2.5) + 0.2 * sin(p.x * 0.041 + 4.0);
+		float lag = 200.0 * (0.5 + 0.5 * s);
+		float edge = drain * (size.y + 230.0) - lag;
+		dm = smoothstep(edge - 2.0, edge + 2.0, p.y);
+	}
+	vec3 col = ink.rgb * (0.9 + 0.2 * vn(p.x * 0.01 + p.y * 0.013));
+	COLOR = vec4(col, ink.a * m * dm);
+}
+"""
+	_ink_shader = s
+	return s
+
+func ink_to_scene(path: String) -> void:
+	if _inking or _flipping:
+		return
+	_inking = true
+	var vsize := get_viewport().get_visible_rect().size
+	var layer := CanvasLayer.new()
+	layer.layer = 120
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	get_tree().root.add_child(layer)
+	var rect := ColorRect.new()
+	rect.mouse_filter = Control.MOUSE_FILTER_STOP
+	layer.add_child(rect)
+	rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var center := Vector2(vsize.x * 0.5, vsize.y * 0.45)
+	var far := maxf(maxf(center.length(), center.distance_to(Vector2(vsize.x, 0.0))), maxf(center.distance_to(Vector2(0.0, vsize.y)), center.distance_to(vsize)))
+	var mat := ShaderMaterial.new()
+	mat.shader = _get_ink_shader()
+	mat.set_shader_parameter("size", vsize)
+	mat.set_shader_parameter("center", center)
+	mat.set_shader_parameter("R", far * 1.2)
+	rect.material = mat
+	var tw := layer.create_tween()
+	tw.tween_method(func(v: float): mat.set_shader_parameter("fall", v), 0.0, 1.0, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_method(func(v: float): mat.set_shader_parameter("grow", v), 0.0, 1.0, 1.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.tween_callback(func(): get_tree().change_scene_to_file(path))
+	tw.tween_interval(0.25)
+	tw.tween_method(func(v: float): mat.set_shader_parameter("drain", v), 0.0, 1.0, 1.1).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func():
+		layer.queue_free()
+		_inking = false)
+
+func turn_to_scene(path: String, forward := true) -> void:
+	if _flipping or _inking:
+		return
+	_flipping = true
+	_calm(get_tree().root)
+	await RenderingServer.frame_post_draw
+	var vp := get_viewport()
+	var vsize := vp.get_visible_rect().size
+	var tex := ImageTexture.create_from_image(vp.get_texture().get_image())
+	var layer := CanvasLayer.new()
+	layer.layer = 100
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	get_tree().root.add_child(layer)
+	var rect := ColorRect.new()
+	rect.mouse_filter = Control.MOUSE_FILTER_STOP
+	layer.add_child(rect)
+	rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var phi := -0.2 if forward else 0.2
+	var radius := 55.0
+	var axis := Vector2(cos(phi), sin(phi))
+	var dots := [0.0, vsize.x * axis.x, vsize.y * axis.y, vsize.x * axis.x + vsize.y * axis.y]
+	var c_far: float = dots.max() + 14.0
+	var c_gone: float = dots.min() - (radius + 60.0)
+	var mat := ShaderMaterial.new()
+	mat.shader = _get_flip_shader()
+	mat.set_shader_parameter("leaf_tex", tex)
+	mat.set_shader_parameter("size", vsize)
+	mat.set_shader_parameter("r", radius)
+	mat.set_shader_parameter("phi", phi)
+	mat.set_shader_parameter("flip", 0.0 if forward else 1.0)
+	mat.set_shader_parameter("c", c_far)
+	rect.material = mat
+	get_tree().change_scene_to_file(path)
+	var tw := layer.create_tween()
+	tw.tween_method(func(v: float): mat.set_shader_parameter("c", v), c_far, c_gone, 0.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_callback(func():
+		layer.queue_free()
+		_flipping = false)
