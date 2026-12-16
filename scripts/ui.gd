@@ -657,6 +657,7 @@ func _make_sub(vp: Viewport, vsize: Vector2) -> SubViewport:
 	sub.canvas_cull_mask = 2
 	sub.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(sub)
+	_attach_layers(get_tree().root, sub)
 	return sub
 
 func flip(getter: Callable, forward := true, before := Callable(), after := Callable()) -> void:
@@ -1129,65 +1130,10 @@ func turn_to_scene(path: String, forward := true) -> void:
 		layer.queue_free()
 		_flipping = false)
 
-func peel(swap: Callable, forward := true) -> void:
-	if _flipping or _inking:
-		return
-	_flipping = true
-	reset_buttons(get_tree().root)
-	await RenderingServer.frame_post_draw
-	var vp := get_viewport()
-	var vsize := vp.get_visible_rect().size
-	var tex := ImageTexture.create_from_image(vp.get_texture().get_image())
-	var layer := CanvasLayer.new()
-	layer.layer = 100
-	layer.process_mode = Node.PROCESS_MODE_ALWAYS
-	get_tree().root.add_child(layer)
-	var rect := ColorRect.new()
-	rect.mouse_filter = Control.MOUSE_FILTER_STOP
-	layer.add_child(rect)
-	rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var phi := -0.2 if forward else 0.2
-	var radius := 55.0
-	var axis := Vector2(cos(phi), sin(phi))
-	var dots := [0.0, vsize.x * axis.x, vsize.y * axis.y, vsize.x * axis.x + vsize.y * axis.y]
-	var c_far: float = dots.max() + 14.0
-	var c_gone: float = dots.min() - (radius + 60.0)
-	var mat := ShaderMaterial.new()
-	mat.shader = _get_flip_shader()
-	mat.set_shader_parameter("leaf_tex", tex)
-	mat.set_shader_parameter("size", vsize)
-	mat.set_shader_parameter("r", radius)
-	mat.set_shader_parameter("phi", phi)
-	mat.set_shader_parameter("flip", 0.0 if forward else 1.0)
-	mat.set_shader_parameter("c", c_far)
-	rect.material = mat
-	swap.call()
-	reset_buttons(get_tree().root)
-	await RenderingServer.frame_post_draw
-	var tw := layer.create_tween()
-	tw.tween_method(func(v: float): mat.set_shader_parameter("c", v), c_far, c_gone, 0.75).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tw.tween_callback(func():
-		reset_buttons(get_tree().root)
-		layer.queue_free()
-		_flipping = false)
-
-func reset_buttons(n: Node) -> void:
-	if n is Button:
-		var b := n as Button
-		for key in ["scale_tw", "press_tw", "fade_tw"]:
-			if b.has_meta(key):
-				var old = b.get_meta(key)
-				if old is Tween and old.is_valid():
-					old.kill()
-		b.scale = Vector2.ONE
-		b.rotation = 0.0
-		b.release_focus()
-		if b.material is ShaderMaterial:
-			(b.material as ShaderMaterial).set_shader_parameter("fade", 0.0)
-			(b.material as ShaderMaterial).set_shader_parameter("grow", 0.0)
-		for ch in b.get_children():
-			for d in ch.get_children():
-				if d is TextureRect:
-					d.modulate.a = 0.0
+func _attach_layers(n: Node, sub: SubViewport) -> void:
+	if n is CanvasLayer and not (n as CanvasLayer).custom_viewport:
+		var cl := n as CanvasLayer
+		RenderingServer.viewport_attach_canvas(sub.get_viewport_rid(), cl.get_canvas())
+		RenderingServer.viewport_set_canvas_stacking(sub.get_viewport_rid(), cl.get_canvas(), cl.layer, 0)
 	for c in n.get_children():
-		reset_buttons(c)
+		_attach_layers(c, sub)

@@ -22,8 +22,7 @@ var UPG_COL := {"dmg": UI.RED, "rate": UI.AMBER, "multi": UI.VIOLET, "speed": UI
 var UPG_GLYPH := {"dmg": "Δ", "rate": "λ", "multi": "Σ", "speed": "ω", "hp": "+", "magnet": "μ", "pierce": "θ", "crit": "π"}
 var settings_menu: VBoxContainer
 var pause_card: Control
-var count_lbl: Label
-var count_chip: Control
+var settings_panel: Control
 var bestiary_page
 
 func _ready():
@@ -89,20 +88,6 @@ func _build():
 	banner_lbl.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	banner_lbl.offset_top = 120
 	banner_lbl.modulate.a = 0
-	count_chip = PanelContainer.new()
-	count_chip.add_theme_stylebox_override("panel", UI._sb(Color(1, 1, 1, 0.96), UI.CYAN, 3, 40))
-	count_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(count_chip)
-	count_chip.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	count_chip.offset_left = -40
-	count_chip.offset_right = 40
-	count_chip.offset_top = 150
-	count_chip.offset_bottom = 230
-	count_chip.modulate.a = 0.0
-	count_lbl = UI.label("", 52, UI.MAGENTA)
-	count_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	count_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	count_chip.add_child(count_lbl)
 
 	level_panel = _overlay(); level_panel.visible = false; root.add_child(level_panel)
 	var lv = VBoxContainer.new()
@@ -142,8 +127,8 @@ func _build():
 	psub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	left.add_child(psub)
 	left.add_child(UI.primary_button("Продолжить", func(): game.toggle_pause()))
-	left.add_child(UI.button("Настройки", func(): UI.peel(func(): _pause_page(true), true)))
-	left.add_child(UI.button("Справочник", func(): UI.peel(_open_bestiary, true)))
+	left.add_child(UI.button("Настройки", func(): UI.flip(func(): return settings_panel, true, func(): settings_panel.visible = true)))
+	left.add_child(UI.button("Справочник", func(): UI.flip(func(): return bestiary_page, true, _make_bestiary)))
 	left.add_child(UI.button("В меню", func(): game.quit_to_menu()))
 	pause_menu.add_child(VSeparator.new())
 	stats_box = VBoxContainer.new()
@@ -151,15 +136,21 @@ func _build():
 	stats_box.add_theme_constant_override("separation", 6)
 	pause_menu.add_child(stats_box)
 
-	settings_menu = VBoxContainer.new()
-	settings_menu.add_theme_constant_override("separation", 14)
-	settings_menu.visible = false
-	box.add_child(settings_menu)
-	settings_menu.add_child(UI.title("НАСТРОЙКИ", 36))
-	UI.build_settings(settings_menu)
-	settings_menu.add_child(UI.button("Назад", func(): UI.peel(func(): _pause_page(false), false)))
+	settings_panel = Control.new()
+	settings_panel.visible = false
+	root.add_child(settings_panel)
+	UI.add_bg(settings_panel)
+	var scc := CenterContainer.new()
+	scc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	settings_panel.add_child(scc)
+	var sv := VBoxContainer.new()
+	sv.add_theme_constant_override("separation", 16)
+	scc.add_child(sv)
+	sv.add_child(UI.title("НАСТРОЙКИ", 40))
+	UI.build_settings(sv)
+	sv.add_child(UI.button("Назад", func(): UI.flip(func(): return settings_panel, false, Callable(), func(): settings_panel.visible = false)))
 
-func _open_bestiary():
+func _make_bestiary():
 	if is_instance_valid(bestiary_page):
 		return
 	bestiary_page = load("res://scripts/bestiary.gd").new()
@@ -168,16 +159,12 @@ func _open_bestiary():
 	pause_panel.add_child(bestiary_page)
 
 func _close_bestiary():
-	UI.peel(_drop_bestiary, false)
+	UI.flip(func(): return bestiary_page, false, Callable(), _drop_bestiary)
 
 func _drop_bestiary():
 	if is_instance_valid(bestiary_page):
 		bestiary_page.queue_free()
 	bestiary_page = null
-
-func _pause_page(settings: bool):
-	pause_menu.visible = not settings
-	settings_menu.visible = settings
 
 func _overlay() -> Control:
 	var c = Control.new()
@@ -294,7 +281,7 @@ func show_pause(v: bool):
 	if is_instance_valid(bestiary_page):
 		bestiary_page.queue_free()
 		bestiary_page = null
-	_pause_page(false)
+	settings_panel.visible = false
 	pause_panel.visible = v
 	if v:
 		_fill_pause_stats()
@@ -313,7 +300,6 @@ func _pause_in():
 	tw.tween_property(pause_panel, "modulate:a", 1.0, 0.18)
 	tw.tween_property(pause_card, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(pause_card, "rotation", 0.0, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.finished.connect(func(): UI.reset_buttons(pause_card))
 
 func resume_anim():
 	if is_instance_valid(bestiary_page):
@@ -325,18 +311,6 @@ func resume_anim():
 	t1.tween_property(pause_panel, "modulate:a", 0.0, 0.25)
 	await t1.finished
 	pause_panel.visible = false
-	count_chip.pivot_offset = Vector2(40, 40)
-	for n in [3, 2, 1]:
-		count_lbl.text = str(n)
-		count_chip.scale = Vector2(1.4, 1.4)
-		count_chip.modulate.a = 1.0
-		Sfx.play("click", 0.4)
-		var t2 := create_tween().set_parallel(true)
-		t2.tween_property(count_chip, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		await get_tree().create_timer(0.3).timeout
-	var t3 := create_tween()
-	t3.tween_property(count_chip, "modulate:a", 0.0, 0.12)
-	await t3.finished
 
 func show_boss(n: String, hp, maxhp):
 	boss_name_lbl.text = n

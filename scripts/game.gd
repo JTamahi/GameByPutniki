@@ -47,6 +47,7 @@ var dmg_dealt := 0.0
 var dmg_taken := 0.0
 var shots := 0
 var crit_hits := 0
+var _ramp := 0
 var _resuming := false
 
 var enemy_scene = preload("res://scenes/Enemy.tscn")
@@ -499,6 +500,10 @@ func toggle_pause():
 	if hud and hud.level_panel.visible:
 		return
 	if not paused:
+		_ramp += 1
+		Engine.time_scale = 1.0
+		if is_instance_valid(player):
+			player.modulate.a = 1.0
 		paused = true
 		get_tree().paused = true
 		if hud:
@@ -514,6 +519,27 @@ func toggle_pause():
 	get_tree().paused = false
 	if hud:
 		hud.show_pause(false)
+	_soft_resume()
+
+func _soft_resume() -> void:
+	_ramp += 1
+	var my := _ramp
+	var t0 := Time.get_ticks_msec()
+	while is_inside_tree() and my == _ramp:
+		var k := clampf(float(Time.get_ticks_msec() - t0) / 900.0, 0.0, 1.0)
+		Engine.time_scale = lerpf(0.2, 1.0, k * k)
+		if is_instance_valid(player):
+			player.modulate.a = 1.0 if k >= 1.0 else 0.5 + 0.5 * absf(sin(k * 14.0))
+		if k >= 1.0:
+			break
+		await get_tree().process_frame
+	if my == _ramp:
+		Engine.time_scale = 1.0
+		if is_instance_valid(player):
+			player.modulate.a = 1.0
+
+func _exit_tree():
+	Engine.time_scale = 1.0
 
 func quit_to_menu():
 	Game.stage = 1
